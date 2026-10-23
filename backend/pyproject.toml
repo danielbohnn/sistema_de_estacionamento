@@ -1,0 +1,26 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "API para o Sistema de Gerenciamento de Estacionamento"
+readme = "README.md"
+authors = [
+    { name = "diogobonofre", email = "neurochromacyte@pm.me" }
+    # TODO: Inserir nomes e emails dos outros desenvolvedores desse módulo
+]
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]>=0.161.1",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.2",
+    "sphinx>=9.0.4",
+]
+
+[tool.ruff]
+line-length = 80
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
