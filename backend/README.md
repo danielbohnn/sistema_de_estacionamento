@@ -1,10 +1,24 @@
 # API para o Sistema de Gerenciamento de Estacionamento
-## Executando a Aplicação
+## Executando a aplicação
 Modo de desenvolvimento:
 ```bash
 cd backend
 fastapi dev src/main.py
 ```
+
+## Gerando documentação do Sphinx
+```bash
+uv run sphinx-build -b html docs/source docs/build
+```
+
+## Acessando documentação
+| URL                                                 | Content              |
+|-----------------------------------------------------|----------------------|
+| `http://localhost:8000/documentation/`              | Sphinx index         |
+| `http://localhost:8000/documentation/genindex.html` | General index        |
+| `http://localhost:8000/documentation/search.html`   | Documentation search |
+| `http://localhost:8000/docs`                        | FastAPI Swagger UI   |
+| `http://localhost:8000/redoc`                       | FastAPI ReDoc        |
 
 ## Os Módulos Componentes da API
 - **Routes**: são formadas pela URL + método HTTP associado com a operação à ser realizada e.g. `GET /users`;

@@ -8,4 +8,3 @@ documentation = StaticFiles(
     directory=DOCS_DIRECTORY,
     html=True,
 )
-

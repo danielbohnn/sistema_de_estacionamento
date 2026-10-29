@@ -35,7 +35,9 @@ def get_parking_space(parking_space_id: int):
 
 @router.post("/reserve")
 def post_reserve(request: ReservationRequest):
-    space = parking_space_controller.reserve_parking_space(request.parking_space_id, request.vehicle_id)
+    space = parking_space_controller.reserve_parking_space(
+        request.parking_space_id, request.vehicle_id
+    )
 
     return {
         "parking_space_id": space.id,

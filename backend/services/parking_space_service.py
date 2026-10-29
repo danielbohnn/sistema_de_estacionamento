@@ -1,7 +1,7 @@
 from models.parking_space import (
     ParkingSpace,
     ParkingSpaceStatus,
-    ParkingSpaceType
+    ParkingSpaceType,
 )
 
 parking_spaces = {
@@ -18,6 +18,7 @@ parking_spaces = {
     ),
 }
 
+
 def get_parking_spaces(
     floor: int | None = None,
     parking_space_type: ParkingSpaceType | None = None,
@@ -29,16 +30,10 @@ def get_parking_spaces(
         spaces = [space for space in spaces if space.floor == floor]
 
     if parking_space_type is not None:
-        spaces = [
-            space for space in spaces
-            if space.type == parking_space_type
-        ]
+        spaces = [space for space in spaces if space.type == parking_space_type]
 
     if status is not None:
-        spaces = [
-            space for space in spaces
-            if space.status == status
-        ]
+        spaces = [space for space in spaces if space.status == status]
 
     return spaces
 
