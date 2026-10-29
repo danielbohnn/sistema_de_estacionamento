@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Painel | Sistema de Gerenciamento de Estacionamento</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo">P</div>
+      <span>Gestão de Estacionamento</span>
+    </div>
+
+    <nav>
+      <button class="nav-link active" data-view="vagas">Vagas</button>
+      <button class="nav-link" data-view="mensalistas">Mensalistas</button>
+    </nav>
+
+    <div class="user-box">
+      <span id="user-name"></span>
+      <span id="user-role" class="role-badge"></span>
+      <button id="logout-btn" class="btn btn-outline btn-sm">Sair</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- RF05 - Controle de Vagas em Tempo Real -->
+    <section id="view-vagas">
+      <div class="page-header">
+        <div>
+          <h2>Controle de vagas</h2>
+          <p>Disponibilidade do pátio atualizada automaticamente.</p>
+        </div>
+        <div class="live-indicator">
+          <span id="live-dot" class="live-dot"></span>
+          <span id="live-text">Conectando...</span>
+        </div>
+      </div>
+
+      <div id="sim-alert" class="alert alert-info hidden" style="margin-bottom: 16px;">
+        API indisponível em <code id="api-url"></code>. Exibindo dados simulados — clique em uma vaga para alterar seu status.
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="label">Total de vagas</div>
+          <div class="value" id="stat-total">0</div>
+          <div class="occupancy-bar"><span id="occupancy-fill" style="width: 0%"></span></div>
+          <div class="label" id="occupancy-text" style="margin-top: 4px;">0% de ocupação</div>
+        </div>
+        <div class="stat available">
+          <div class="label">Livres</div>
+          <div class="value" id="stat-available">0</div>
+        </div>
+        <div class="stat occupied">
+          <div class="label">Ocupadas</div>
+          <div class="value" id="stat-occupied">0</div>
+        </div>
+        <div class="stat reserved">
+          <div class="label">Reservadas</div>
+          <div class="value" id="stat-reserved">0</div>
+        </div>
+        <div class="stat maintenance">
+          <div class="label">Em manutenção</div>
+          <div class="value" id="stat-maintenance">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="field">
+            <label for="filter-floor">Andar</label>
+            <select id="filter-floor">
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status">
+              <option value="">Todos</option>
+              <option value="available">Livre</option>
+              <option value="occupied">Ocupada</option>
+              <option value="reserved">Reservada</option>
+              <option value="maintenance">Manutenção</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-type">Tipo</label>
+            <select id="filter-type">
+              <option value="">Todos</option>
+              <option value="standard">Padrão</option>
+              <option value="accessible">PcD</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label for="filter-plate">Buscar placa</label>
+            <input id="filter-plate" type="search" placeholder="Ex.: ABC1D23">
+          </div>
+        </div>
+
+        <div class="legend">
+          <span class="available">Livre</span>
+          <span class="occupied">Ocupada</span>
+          <span class="reserved">Reservada</span>
+          <span class="maintenance">Manutenção</span>
+        </div>
+
+        <div id="spaces-container"></div>
+        <p class="label" id="last-update" style="color: var(--muted); font-size: 0.8rem;"></p>
+      </div>
+    </section>
+
+    <!-- RF03 - Gerenciar Mensalistas -->
+    <section id="view-mensalistas" class="hidden">
+      <div class="page-header">
+        <div>
+          <h2>Mensalistas</h2>
+          <p>Cadastro e gestão dos contratos de clientes mensalistas.</p>
+        </div>
+        <button id="new-mensalista-btn" class="btn btn-primary">+ Novo mensalista</button>
+      </div>
+
+      <div id="readonly-alert" class="alert alert-info hidden" style="margin-bottom: 16px;">
+        Somente Administradores podem cadastrar ou alterar contratos. Você está em modo consulta.
+      </div>
+
+      <div class="stats">
+        <div class="stat available">
+          <div class="label">Contratos ativos</div>
+          <div class="value" id="m-stat-ativos">0</div>
+        </div>
+        <div class="stat reserved">
+          <div class="label">Suspensos</div>
+          <div class="value" id="m-stat-suspensos">0</div>
+        </div>
+        <div class="stat occupied">
+          <div class="label">Vencidos</div>
+          <div class="value" id="m-stat-vencidos">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Receita mensal (ativos)</div>
+          <div class="value" id="m-stat-receita">R$ 0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="field grow">
+            <label for="m-search">Buscar</label>
+            <input id="m-search" type="search" placeholder="Nome, CPF ou placa">
+          </div>
+          <div class="field">
+            <label for="m-filter-status">Situação</label>
+            <select id="m-filter-status">
+              <option value="">Todas</option>
+              <option value="ativo">Ativo</option>
+              <option value="suspenso">Suspenso</option>
+              <option value="cancelado">Cancelado</option>
+              <option value="vencido">Vencido</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="m-filter-plano">Plano</label>
+            <select id="m-filter-plano">
+              <option value="">Todos</option>
+              <option value="diurno">Diurno</option>
+              <option value="noturno">Noturno</option>
+              <option value="integral">Integral</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>CPF</th>
+                <th>Placa</th>
+                <th>Plano</th>
+                <th>Valor</th>
+                <th>Vigência</th>
+                <th>Venc.</th>
+                <th>Situação</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="mensalistas-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Detalhe da vaga (modo simulado) -->
+  <dialog id="space-dialog">
+    <div class="dialog-header">
+      <h3 id="space-dialog-title">Vaga</h3>
+      <button class="close-btn" data-close aria-label="Fechar">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <div class="full" id="space-dialog-info"></div>
+      <div class="field full" id="space-plate-field">
+        <label for="space-plate">Placa do veículo</label>
+        <input id="space-plate" type="text" maxlength="8" placeholder="ABC1D23" style="text-transform: uppercase;">
+        <span class="error" id="space-plate-error"></span>
+      </div>
+    </div>
+    <div class="dialog-footer" id="space-dialog-actions"></div>
+  </dialog>
+
+  <!-- Cadastro / edição de mensalista -->
+  <dialog id="mensalista-dialog">
+    <form id="mensalista-form" novalidate>
+      <div class="dialog-header">
+        <h3 id="mensalista-dialog-title">Novo mensalista</h3>
+        <button type="button" class="close-btn" data-close aria-label="Fechar">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" name="id">
+        <div class="field full">
+          <label for="m-nome">Nome completo</label>
+          <input id="m-nome" name="nome" required>
+          <span class="error" data-error-for="nome"></span>
+        </div>
+        <div class="field">
+          <label for="m-cpf">CPF</label>
+          <input id="m-cpf" name="cpf" placeholder="000.000.000-00" maxlength="14" required>
+          <span class="error" data-error-for="cpf"></span>
+        </div>
+        <div class="field">
+          <label for="m-telefone">Telefone</label>
+          <input id="m-telefone" name="telefone" placeholder="(00) 00000-0000" maxlength="15">
+          <span class="error" data-error-for="telefone"></span>
+        </div>
+        <div class="field">
+          <label for="m-email">E-mail</label>
+          <input id="m-email" name="email" type="email">
+          <span class="error" data-error-for="email"></span>
+        </div>
+        <div class="field">
+          <label for="m-placa">Placa do veículo</label>
+          <input id="m-placa" name="placa" placeholder="ABC1D23" maxlength="8" style="text-transform: uppercase;" required>
+          <span class="error" data-error-for="placa"></span>
+        </div>
+        <div class="field">
+          <label for="m-plano">Plano</label>
+          <select id="m-plano" name="plano" required>
+            <option value="diurno">Diurno (07h–19h)</option>
+            <option value="noturno">Noturno (19h–07h)</option>
+            <option value="integral">Integral (24h)</option>
+          </select>
+          <span class="error" data-error-for="plano"></span>
+        </div>
+        <div class="field">
+          <label for="m-valor">Valor mensal (R$)</label>
+          <input id="m-valor" name="valor" type="number" min="0" step="0.01" required>
+          <span class="error" data-error-for="valor"></span>
+        </div>
+        <div class="field">
+          <label for="m-inicio">Início do contrato</label>
+          <input id="m-inicio" name="inicio" type="date" required>
+          <span class="error" data-error-for="inicio"></span>
+        </div>
+        <div class="field">
+          <label for="m-fim">Fim do contrato</label>
+          <input id="m-fim" name="fim" type="date" required>
+          <span class="error" data-error-for="fim"></span>
+        </div>
+        <div class="field">
+          <label for="m-dia">Dia de vencimento</label>
+          <input id="m-dia" name="diaVencimento" type="number" min="1" max="28" required>
+          <span class="error" data-error-for="diaVencimento"></span>
+        </div>
+        <div class="field">
+          <label for="m-status">Situação</label>
+          <select id="m-status" name="status">
+            <option value="ativo">Ativo</option>
+            <option value="suspenso">Suspenso</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-outline" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/vagas.js"></script>
+  <script src="js/mensalistas.js"></script>
+  <script src="js/painel.js"></script>
+</body>
+</html>

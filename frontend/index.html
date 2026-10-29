@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Login | Sistema de Gerenciamento de Estacionamento</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="login-page">
+    <form id="login-form" class="login-card" novalidate>
+      <div class="brand">
+        <div class="brand-logo">P</div>
+        <span>Gestão de Estacionamento</span>
+      </div>
+
+      <div>
+        <h1>Entrar no sistema</h1>
+        <p>Acesso para Operadores de Caixa e Administradores.</p>
+      </div>
+
+      <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+
+      <div class="field">
+        <label for="username">Usuário</label>
+        <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+        <span class="error" data-error-for="username"></span>
+      </div>
+
+      <div class="field">
+        <label for="password">Senha</label>
+        <div class="password-wrapper">
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="password-toggle" id="toggle-password">Mostrar</button>
+        </div>
+        <span class="error" data-error-for="password"></span>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Entrar</button>
+
+      <div class="demo-users">
+        Usuários de demonstração:<br>
+        Administrador: <code>admin</code> / <code>admin123</code><br>
+        Operador: <code>operador</code> / <code>operador123</code>
+      </div>
+    </form>
+  </main>
+
+  <script src="js/auth.js"></script>
+  <script>
+    if (Auth.getSession()) {
+      window.location.href = "painel.html";
+    }
+
+    const form = document.getElementById("login-form");
+    const errorBox = document.getElementById("login-error");
+    const passwordInput = document.getElementById("password");
+
+    document.getElementById("toggle-password").addEventListener("click", (event) => {
+      const visible = passwordInput.type === "text";
+      passwordInput.type = visible ? "password" : "text";
+      event.target.textContent = visible ? "Mostrar" : "Ocultar";
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      errorBox.classList.add("hidden");
+
+      const username = form.username.value;
+      const password = form.password.value;
+      let valid = true;
+
+      form.querySelectorAll("[data-error-for]").forEach((el) => (el.textContent = ""));
+      if (!username.trim()) {
+        form.querySelector('[data-error-for="username"]').textContent = "Informe o usuário.";
+        valid = false;
+      }
+      if (!password) {
+        form.querySelector('[data-error-for="password"]').textContent = "Informe a senha.";
+        valid = false;
+      }
+      if (!valid) return;
+
+      try {
+        Auth.login(username, password);
+        window.location.href = "painel.html";
+      } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.classList.remove("hidden");
+        form.password.value = "";
+        form.password.focus();
+      }
+    });
+  </script>
+</body>
+</html>
