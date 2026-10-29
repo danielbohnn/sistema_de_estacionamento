@@ -2,8 +2,7 @@
 ## Executando a aplicação
 Modo de desenvolvimento:
 ```bash
-cd backend
-fastapi dev src/main.py
+uv run fastapi dev main.py 
 ```
 
 ## Gerando documentação do Sphinx
