@@ -3,57 +3,58 @@ from typing import Annotated
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from models.user import User, UserRole
+from models.user import PerfilUsuario, Usuario
 from services import auth_service
 
-bearer_scheme = HTTPBearer(auto_error=False)
-BearerCredentials = Annotated[
-    HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
+esquema_bearer = HTTPBearer(auto_error=False)
+CredenciaisBearer = Annotated[
+    HTTPAuthorizationCredentials | None, Depends(esquema_bearer)
 ]
 
 
-def login(username: str, password: str) -> dict:
+def login(usuario: str, senha: str) -> dict:
     try:
-        token, user = auth_service.login(username, password)
+        token, encontrado = auth_service.login(usuario, senha)
 
-    except ValueError as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except ValueError as erro:
+        raise HTTPException(status_code=401, detail=str(erro)) from erro
 
     return {
-        "access_token": token,
-        "token_type": "bearer",
-        "username": user.username,
-        "name": user.name,
-        "role": user.role.value,
+        "token": token,
+        "usuario": encontrado.usuario,
+        "nome": encontrado.nome,
+        "perfil": encontrado.perfil.value,
     }
 
 
-def logout(credentials: BearerCredentials) -> None:
-    if credentials is not None:
-        auth_service.logout(credentials.credentials)
+def logout(credenciais: CredenciaisBearer) -> None:
+    if credenciais is not None:
+        auth_service.logout(credenciais.credentials)
 
 
-def get_current_user(credentials: BearerCredentials) -> User:
-    """Resolve the logged user from the ``Authorization: Bearer`` header."""
-    user = None
+def obter_usuario_atual(credenciais: CredenciaisBearer) -> Usuario:
+    """Identifica o usuário logado pelo cabeçalho ``Authorization: Bearer``."""
+    usuario = None
 
-    if credentials is not None:
-        user = auth_service.get_user_by_token(credentials.credentials)
+    if credenciais is not None:
+        usuario = auth_service.buscar_usuario_por_token(credenciais.credentials)
 
-    if user is None:
-        raise HTTPException(status_code=401, detail="Not authenticated.")
+    if usuario is None:
+        raise HTTPException(status_code=401, detail="Não autenticado.")
 
-    return user
-
-
-CurrentUser = Annotated[User, Depends(get_current_user)]
+    return usuario
 
 
-def require_admin(current_user: CurrentUser) -> User:
-    if current_user.role != UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="Admin role required.")
-
-    return current_user
+UsuarioAtual = Annotated[Usuario, Depends(obter_usuario_atual)]
 
 
-AdminUser = Annotated[User, Depends(require_admin)]
+def exigir_admin(usuario: UsuarioAtual) -> Usuario:
+    if usuario.perfil != PerfilUsuario.ADMIN:
+        raise HTTPException(
+            status_code=403, detail="Acesso restrito ao Administrador."
+        )
+
+    return usuario
+
+
+UsuarioAdmin = Annotated[Usuario, Depends(exigir_admin)]

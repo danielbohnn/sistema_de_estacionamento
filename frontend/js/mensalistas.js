@@ -1,5 +1,5 @@
 // RF03 - Gerenciar Mensalistas
-// Dados salvos pelo back-end (endpoints /monthly_customers).
+// Dados salvos pelo back-end (endpoints /mensalistas).
 
 const Mensalistas = (() => {
   const PLATE_REGEX = /^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/;
@@ -18,16 +18,9 @@ const Mensalistas = (() => {
     vencido: "Vencido",
   };
 
-  // Valores usados pela API (inglês) e pela tela (português).
-  const PLANO_API = { diurno: "daytime", noturno: "nighttime", integral: "full_time" };
-  const STATUS_API = { ativo: "active", suspenso: "suspended", cancelado: "cancelled" };
-  const invert = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k]));
-  const PLANO_FROM_API = invert(PLANO_API);
-  const STATUS_FROM_API = invert(STATUS_API);
-
   const el = (id) => document.getElementById(id);
   let canEdit = false;
-  let list = [];
+  let lista = [];
 
   const currency = (value) =>
     Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -75,60 +68,61 @@ const Mensalistas = (() => {
     return checkDigit(9) === Number(digits[9]) && checkDigit(10) === Number(digits[10]);
   }
 
-  function fromApi(c) {
+  // Converte os nomes de campo da API para os do formulário e vice-versa.
+  function daApi(m) {
     return {
-      id: String(c.id),
-      nome: c.name,
-      cpf: c.cpf,
-      telefone: c.phone || "",
-      email: c.email || "",
-      placa: c.license_plate,
-      plano: PLANO_FROM_API[c.plan],
-      valor: c.monthly_fee,
-      inicio: c.start_date,
-      fim: c.end_date,
-      diaVencimento: c.due_day,
-      status: STATUS_FROM_API[c.status],
-    };
-  }
-
-  function toApi(m) {
-    return {
-      name: m.nome,
+      id: String(m.id),
+      nome: m.nome,
       cpf: m.cpf,
-      phone: m.telefone || null,
-      email: m.email || null,
-      license_plate: m.placa.replace("-", ""),
-      plan: PLANO_API[m.plano],
-      monthly_fee: Number(m.valor),
-      start_date: m.inicio,
-      end_date: m.fim,
-      due_day: Number(m.diaVencimento),
-      status: STATUS_API[m.status] || "active",
+      telefone: m.telefone || "",
+      email: m.email || "",
+      placa: m.placa,
+      plano: m.plano,
+      valor: m.valor_mensal,
+      inicio: m.data_inicio,
+      fim: m.data_fim,
+      diaVencimento: m.dia_vencimento,
+      status: m.status,
     };
   }
 
-  async function reload() {
+  function paraApi(m) {
+    return {
+      nome: m.nome,
+      cpf: m.cpf,
+      telefone: m.telefone || null,
+      email: m.email || null,
+      placa: m.placa.replace("-", ""),
+      plano: m.plano,
+      valor_mensal: Number(m.valor),
+      data_inicio: m.inicio,
+      data_fim: m.fim,
+      dia_vencimento: Number(m.diaVencimento),
+      status: m.status || "ativo",
+    };
+  }
+
+  async function recarregar() {
     try {
-      const data = await Auth.api("/monthly_customers");
-      list = data.monthly_customers.map(fromApi);
-    } catch (error) {
-      Painel.toast(error.message);
+      const dados = await Auth.api("/mensalistas");
+      lista = dados.mensalistas.map(daApi);
+    } catch (erro) {
+      Painel.toast(erro.message);
     }
     render();
   }
 
   // Grava no back-end (POST se novo, PUT se existente). Retorna false em caso de erro.
-  async function save(record) {
+  async function salvar(registro) {
     try {
-      if (record.id) {
-        await Auth.api(`/monthly_customers/${record.id}`, { method: "PUT", body: toApi(record) });
+      if (registro.id) {
+        await Auth.api(`/mensalistas/${registro.id}`, { metodo: "PUT", corpo: paraApi(registro) });
       } else {
-        await Auth.api("/monthly_customers", { method: "POST", body: toApi(record) });
+        await Auth.api("/mensalistas", { metodo: "POST", corpo: paraApi(registro) });
       }
       return true;
-    } catch (error) {
-      Painel.toast(error.status === 409 ? "CPF ou placa já vinculados a um contrato vigente." : error.message);
+    } catch (erro) {
+      Painel.toast(erro.message);
       return false;
     }
   }
@@ -147,14 +141,14 @@ const Mensalistas = (() => {
   }
 
   function render() {
-    renderStats(list);
+    renderStats(lista);
 
     const search = el("m-search").value.trim().toLowerCase();
     const searchDigits = onlyDigits(search);
     const status = el("m-filter-status").value;
     const plano = el("m-filter-plano").value;
 
-    const filtered = list
+    const filtered = lista
       .filter((m) => {
         const matchesSearch =
           !search ||
@@ -268,7 +262,7 @@ const Mensalistas = (() => {
     data.nome = data.nome.trim();
     data.email = data.email.trim();
 
-    const errors = validate(data, list);
+    const errors = validate(data, lista);
     form.querySelectorAll("[data-error-for]").forEach((e) => {
       e.textContent = errors[e.dataset.errorFor] || "";
     });
@@ -280,18 +274,18 @@ const Mensalistas = (() => {
       diaVencimento: Number(data.diaVencimento),
     };
 
-    if (!(await save(record))) return;
+    if (!(await salvar(record))) return;
 
     Painel.toast(record.id ? "Contrato atualizado." : "Mensalista cadastrado.");
     el("mensalista-dialog").close();
-    await reload();
+    await recarregar();
   }
 
   async function handleTableClick(event) {
     const button = event.target.closest("button[data-action]");
     if (!button) return;
 
-    const mensalista = list.find((m) => m.id === button.dataset.id);
+    const mensalista = lista.find((m) => m.id === button.dataset.id);
     if (!mensalista) return;
 
     switch (button.dataset.action) {
@@ -303,26 +297,26 @@ const Mensalistas = (() => {
         return;
       case "suspend":
         if (!confirm(`Suspender o contrato de ${mensalista.nome}?`)) return;
-        if (!(await save({ ...mensalista, status: "suspenso" }))) return;
+        if (!(await salvar({ ...mensalista, status: "suspenso" }))) return;
         Painel.toast("Contrato suspenso.");
         break;
       case "activate":
-        if (!(await save({ ...mensalista, status: "ativo" }))) return;
+        if (!(await salvar({ ...mensalista, status: "ativo" }))) return;
         Painel.toast("Contrato reativado.");
         break;
       case "delete":
         if (!confirm(`Excluir definitivamente o cadastro de ${mensalista.nome}?`)) return;
         try {
-          await Auth.api(`/monthly_customers/${mensalista.id}`, { method: "DELETE" });
-        } catch (error) {
-          Painel.toast(error.message);
+          await Auth.api(`/mensalistas/${mensalista.id}`, { metodo: "DELETE" });
+        } catch (erro) {
+          Painel.toast(erro.message);
           return;
         }
         Painel.toast("Cadastro excluído.");
         break;
     }
 
-    await reload();
+    await recarregar();
   }
 
   function init(session) {
@@ -340,7 +334,7 @@ const Mensalistas = (() => {
     el("m-cpf").addEventListener("input", (e) => (e.target.value = maskCpf(e.target.value)));
     el("m-telefone").addEventListener("input", (e) => (e.target.value = maskPhone(e.target.value)));
 
-    reload();
+    recarregar();
   }
 
   return { init };

@@ -2,7 +2,7 @@
 // Login feito pelo back-end (POST /login); o token fica na sessão do navegador.
 
 const Auth = (() => {
-  const API_URL = "http://localhost:8000";
+  const URL_API = "http://localhost:8000";
   const SESSION_KEY = "estacionamento.session";
   const ATTEMPTS_KEY = "estacionamento.loginAttempts";
   const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
@@ -11,7 +11,7 @@ const Auth = (() => {
 
   const ROLES = {
     ADMIN: "admin",
-    OPERADOR: "operator",
+    OPERADOR: "operador",
   };
 
   const ROLE_LABELS = {
@@ -19,32 +19,32 @@ const Auth = (() => {
     [ROLES.OPERADOR]: "Operador de Caixa",
   };
 
-  // Requisição à API. Lança Error com o status HTTP em error.status.
-  async function request(path, { method = "GET", body, token } = {}) {
-    const headers = {};
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (token) headers.Authorization = `Bearer ${token}`;
+  // Requisição à API. Lança Error com o status HTTP em erro.status.
+  async function requisicao(caminho, { metodo = "GET", corpo, token } = {}) {
+    const cabecalhos = {};
+    if (corpo !== undefined) cabecalhos["Content-Type"] = "application/json";
+    if (token) cabecalhos.Authorization = `Bearer ${token}`;
 
-    let response;
+    let resposta;
     try {
-      response = await fetch(`${API_URL}${path}`, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+      resposta = await fetch(`${URL_API}${caminho}`, {
+        method: metodo,
+        headers: cabecalhos,
+        body: corpo === undefined ? undefined : JSON.stringify(corpo),
       });
     } catch {
-      throw new Error(`Não foi possível conectar ao servidor em ${API_URL}.`);
+      throw new Error(`Não foi possível conectar ao servidor em ${URL_API}.`);
     }
 
-    if (response.status === 204) return null;
+    if (resposta.status === 204) return null;
 
-    const data = await response.json().catch(() => null);
-    if (!response.ok) {
-      const error = new Error(typeof data?.detail === "string" ? data.detail : `Erro HTTP ${response.status}`);
-      error.status = response.status;
-      throw error;
+    const dados = await resposta.json().catch(() => null);
+    if (!resposta.ok) {
+      const erro = new Error(typeof dados?.detail === "string" ? dados.detail : `Erro HTTP ${resposta.status}`);
+      erro.status = resposta.status;
+      throw erro;
     }
-    return data;
+    return dados;
   }
 
   function readAttempts() {
@@ -70,17 +70,17 @@ const Auth = (() => {
       throw new Error(`Muitas tentativas inválidas. Tente novamente em ${minutes} min.`);
     }
 
-    let user = null;
+    let usuario = null;
     try {
-      user = await request("/login", {
-        method: "POST",
-        body: { username: username.trim().toLowerCase(), password },
+      usuario = await requisicao("/login", {
+        metodo: "POST",
+        corpo: { usuario: username.trim().toLowerCase(), senha: password },
       });
-    } catch (error) {
-      if (error.status !== 401) throw error;
+    } catch (erro) {
+      if (erro.status !== 401) throw erro;
     }
 
-    if (!user) {
+    if (!usuario) {
       const attempts = readAttempts();
       attempts.count += 1;
       if (attempts.count >= MAX_ATTEMPTS) {
@@ -97,10 +97,10 @@ const Auth = (() => {
     writeAttempts({ count: 0, lockedUntil: 0 });
 
     const session = {
-      token: user.access_token,
-      username: user.username,
-      name: user.name,
-      role: user.role,
+      token: usuario.token,
+      username: usuario.usuario,
+      name: usuario.nome,
+      role: usuario.perfil,
       expiresAt: Date.now() + SESSION_DURATION_MS,
     };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -110,7 +110,7 @@ const Auth = (() => {
   async function logout() {
     const session = getSession();
     if (session) {
-      await request("/logout", { method: "POST", token: session.token }).catch(() => {});
+      await requisicao("/logout", { metodo: "POST", token: session.token }).catch(() => {});
     }
     sessionStorage.removeItem(SESSION_KEY);
     window.location.href = "index.html";
@@ -143,16 +143,16 @@ const Auth = (() => {
   }
 
   // Chamada autenticada usada pelos outros módulos (ex.: mensalistas).
-  async function api(path, options = {}) {
+  async function api(caminho, opcoes = {}) {
     const session = requireSession();
     try {
-      return await request(path, { ...options, token: session?.token });
-    } catch (error) {
-      if (error.status === 401) {
+      return await requisicao(caminho, { ...opcoes, token: session?.token });
+    } catch (erro) {
+      if (erro.status === 401) {
         sessionStorage.removeItem(SESSION_KEY);
         window.location.href = "index.html";
       }
-      throw error;
+      throw erro;
     }
   }
 

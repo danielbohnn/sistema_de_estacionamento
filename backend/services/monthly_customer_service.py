@@ -1,114 +1,112 @@
 import sqlite3
 from datetime import date
 
-from database import get_connection
+from database import abrir_conexao
 from models.monthly_customer import (
-    ContractStatus,
-    MonthlyCustomer,
-    MonthlyCustomerPlan,
+    Mensalista,
+    PlanoMensalista,
+    StatusContrato,
 )
 
-COLUMNS = (
-    "name, cpf, phone, email, license_plate, plan, monthly_fee, "
-    "start_date, end_date, due_day, status"
+COLUNAS = (
+    "nome, cpf, telefone, email, placa, plano, valor_mensal, "
+    "data_inicio, data_fim, dia_vencimento, status"
 )
 
+MENSAGEM_DUPLICADO = "CPF ou placa já vinculados a um contrato vigente."
 
-def _to_monthly_customer(row: sqlite3.Row) -> MonthlyCustomer:
-    return MonthlyCustomer(
-        id=row["id"],
-        name=row["name"],
-        cpf=row["cpf"],
-        phone=row["phone"],
-        email=row["email"],
-        license_plate=row["license_plate"],
-        plan=MonthlyCustomerPlan(row["plan"]),
-        monthly_fee=row["monthly_fee"],
-        start_date=date.fromisoformat(row["start_date"]),
-        end_date=date.fromisoformat(row["end_date"]),
-        due_day=row["due_day"],
-        status=ContractStatus(row["status"]),
+
+def _para_mensalista(linha: sqlite3.Row) -> Mensalista:
+    return Mensalista(
+        id=linha["id"],
+        nome=linha["nome"],
+        cpf=linha["cpf"],
+        telefone=linha["telefone"],
+        email=linha["email"],
+        placa=linha["placa"],
+        plano=PlanoMensalista(linha["plano"]),
+        valor_mensal=linha["valor_mensal"],
+        data_inicio=date.fromisoformat(linha["data_inicio"]),
+        data_fim=date.fromisoformat(linha["data_fim"]),
+        dia_vencimento=linha["dia_vencimento"],
+        status=StatusContrato(linha["status"]),
     )
 
 
-def _to_parameters(data: dict) -> tuple:
+def _para_parametros(dados: dict) -> tuple:
     return (
-        data["name"],
-        data["cpf"],
-        data["phone"],
-        data["email"],
-        data["license_plate"],
-        data["plan"].value,
-        data["monthly_fee"],
-        data["start_date"].isoformat(),
-        data["end_date"].isoformat(),
-        data["due_day"],
-        data["status"].value,
+        dados["nome"],
+        dados["cpf"],
+        dados["telefone"],
+        dados["email"],
+        dados["placa"],
+        dados["plano"].value,
+        dados["valor_mensal"],
+        dados["data_inicio"].isoformat(),
+        dados["data_fim"].isoformat(),
+        dados["dia_vencimento"],
+        dados["status"].value,
     )
 
 
-def get_monthly_customers() -> list[MonthlyCustomer]:
-    with get_connection() as connection:
-        rows = connection.execute(
-            "SELECT * FROM monthly_customers ORDER BY name"
+def listar_mensalistas() -> list[Mensalista]:
+    with abrir_conexao() as conexao:
+        linhas = conexao.execute(
+            "SELECT * FROM mensalistas ORDER BY nome"
         ).fetchall()
 
-    return [_to_monthly_customer(row) for row in rows]
+    return [_para_mensalista(linha) for linha in linhas]
 
 
-def get_monthly_customer(customer_id: int) -> MonthlyCustomer | None:
-    with get_connection() as connection:
-        row = connection.execute(
-            "SELECT * FROM monthly_customers WHERE id = ?", (customer_id,)
+def buscar_mensalista(mensalista_id: int) -> Mensalista | None:
+    with abrir_conexao() as conexao:
+        linha = conexao.execute(
+            "SELECT * FROM mensalistas WHERE id = ?", (mensalista_id,)
         ).fetchone()
 
-    return _to_monthly_customer(row) if row else None
+    return _para_mensalista(linha) if linha else None
 
 
-def create_monthly_customer(data: dict) -> MonthlyCustomer:
+def criar_mensalista(dados: dict) -> Mensalista:
     try:
-        with get_connection() as connection:
-            cursor = connection.execute(
-                f"INSERT INTO monthly_customers ({COLUMNS}) "
+        with abrir_conexao() as conexao:
+            cursor = conexao.execute(
+                f"INSERT INTO mensalistas ({COLUNAS}) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                _to_parameters(data),
+                _para_parametros(dados),
             )
 
-    except sqlite3.IntegrityError as exc:
-        raise ValueError(
-            "CPF or license plate already has a current contract."
-        ) from exc
+    except sqlite3.IntegrityError as erro:
+        raise ValueError(MENSAGEM_DUPLICADO) from erro
 
-    return get_monthly_customer(cursor.lastrowid)
+    return buscar_mensalista(cursor.lastrowid)
 
 
-def update_monthly_customer(customer_id: int, data: dict) -> MonthlyCustomer:
+def atualizar_mensalista(mensalista_id: int, dados: dict) -> Mensalista:
     try:
-        with get_connection() as connection:
-            cursor = connection.execute(
-                "UPDATE monthly_customers SET name = ?, cpf = ?, phone = ?, "
-                "email = ?, license_plate = ?, plan = ?, monthly_fee = ?, "
-                "start_date = ?, end_date = ?, due_day = ?, status = ? "
-                "WHERE id = ?",
-                (*_to_parameters(data), customer_id),
+        with abrir_conexao() as conexao:
+            cursor = conexao.execute(
+                "UPDATE mensalistas SET nome = ?, cpf = ?, telefone = ?, "
+                "email = ?, placa = ?, plano = ?, valor_mensal = ?, "
+                "data_inicio = ?, data_fim = ?, dia_vencimento = ?, "
+                "status = ? WHERE id = ?",
+                (*_para_parametros(dados), mensalista_id),
             )
 
-    except sqlite3.IntegrityError as exc:
-        raise ValueError(
-            "CPF or license plate already has a current contract."
-        ) from exc
+    except sqlite3.IntegrityError as erro:
+        raise ValueError(MENSAGEM_DUPLICADO) from erro
 
     if cursor.rowcount == 0:
-        raise KeyError("Monthly customer not found.")
+        raise KeyError("Mensalista não encontrado.")
 
-    return get_monthly_customer(customer_id)
+    return buscar_mensalista(mensalista_id)
 
 
-def delete_monthly_customer(customer_id: int) -> None:
-    with get_connection() as connection:
-        cursor = connection.execute(
-            "DELETE FROM monthly_customers WHERE id = ?", (customer_id,)
+def excluir_mensalista(mensalista_id: int) -> None:
+    with abrir_conexao() as conexao:
+        cursor = conexao.execute(
+            "DELETE FROM mensalistas WHERE id = ?", (mensalista_id,)
         )
 
     if cursor.rowcount == 0:
-        raise KeyError("Monthly customer not found.")
+        raise KeyError("Mensalista não encontrado.")

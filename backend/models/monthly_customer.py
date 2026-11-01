@@ -3,29 +3,29 @@ from datetime import date
 from enum import Enum
 
 
-class MonthlyCustomerPlan(Enum):
-    DAYTIME = "daytime"
-    NIGHTTIME = "nighttime"
-    FULL_TIME = "full_time"
+class PlanoMensalista(Enum):
+    DIURNO = "diurno"
+    NOTURNO = "noturno"
+    INTEGRAL = "integral"
 
 
-class ContractStatus(Enum):
-    ACTIVE = "active"
-    SUSPENDED = "suspended"
-    CANCELLED = "cancelled"
+class StatusContrato(Enum):
+    ATIVO = "ativo"
+    SUSPENSO = "suspenso"
+    CANCELADO = "cancelado"
 
 
 @dataclass
-class MonthlyCustomer:
+class Mensalista:
     id: int
-    name: str
+    nome: str
     cpf: str
-    phone: str | None
+    telefone: str | None
     email: str | None
-    license_plate: str
-    plan: MonthlyCustomerPlan
-    monthly_fee: float
-    start_date: date
-    end_date: date
-    due_day: int
-    status: ContractStatus
+    placa: str
+    plano: PlanoMensalista
+    valor_mensal: float
+    data_inicio: date
+    data_fim: date
+    dia_vencimento: int
+    status: StatusContrato

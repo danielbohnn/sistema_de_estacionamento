@@ -2,14 +2,14 @@ from dataclasses import dataclass
 from enum import Enum
 
 
-class UserRole(Enum):
+class PerfilUsuario(Enum):
     ADMIN = "admin"
-    OPERATOR = "operator"
+    OPERADOR = "operador"
 
 
 @dataclass
-class User:
-    username: str
-    name: str
-    password_hash: str
-    role: UserRole
+class Usuario:
+    usuario: str
+    nome: str
+    senha_hash: str
+    perfil: PerfilUsuario
