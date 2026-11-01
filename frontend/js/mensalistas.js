@@ -1,8 +1,7 @@
 // RF03 - Gerenciar Mensalistas
-// Dados persistidos no localStorage até o back-end expor os endpoints de mensalistas.
+// Dados salvos pelo back-end (endpoints /monthly_customers).
 
 const Mensalistas = (() => {
-  const STORAGE_KEY = "estacionamento.mensalistas";
   const PLATE_REGEX = /^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/;
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,8 +18,16 @@ const Mensalistas = (() => {
     vencido: "Vencido",
   };
 
+  // Valores usados pela API (inglês) e pela tela (português).
+  const PLANO_API = { diurno: "daytime", noturno: "nighttime", integral: "full_time" };
+  const STATUS_API = { ativo: "active", suspenso: "suspended", cancelado: "cancelled" };
+  const invert = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k]));
+  const PLANO_FROM_API = invert(PLANO_API);
+  const STATUS_FROM_API = invert(STATUS_API);
+
   const el = (id) => document.getElementById(id);
   let canEdit = false;
+  let list = [];
 
   const currency = (value) =>
     Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -28,9 +35,6 @@ const Mensalistas = (() => {
   const formatDate = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
 
   const todayIso = () => new Date().toISOString().slice(0, 10);
-
-  const newId = () =>
-    window.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
   function escapeHtml(text) {
     const div = document.createElement("div");
@@ -71,68 +75,62 @@ const Mensalistas = (() => {
     return checkDigit(9) === Number(digits[9]) && checkDigit(10) === Number(digits[10]);
   }
 
-  function seed() {
-    const year = new Date().getFullYear();
-    return [
-      {
-        id: newId(),
-        nome: "Maria Oliveira",
-        cpf: "529.982.247-25",
-        telefone: "(51) 99876-5432",
-        email: "maria@email.com",
-        placa: "IST2E19",
-        plano: "integral",
-        valor: 380,
-        inicio: `${year}-01-10`,
-        fim: `${year + 1}-01-09`,
-        diaVencimento: 10,
-        status: "ativo",
-      },
-      {
-        id: newId(),
-        nome: "João Pereira",
-        cpf: "111.444.777-35",
-        telefone: "(51) 3333-4444",
-        email: "joao@email.com",
-        placa: "ABC1234",
-        plano: "diurno",
-        valor: 250,
-        inicio: `${year - 1}-03-01`,
-        fim: `${year - 1}-12-31`,
-        diaVencimento: 5,
-        status: "ativo",
-      },
-      {
-        id: newId(),
-        nome: "Ana Souza",
-        cpf: "390.533.447-05",
-        telefone: "(51) 98888-1111",
-        email: "",
-        placa: "QWE4R56",
-        plano: "noturno",
-        valor: 180,
-        inicio: `${year}-05-15`,
-        fim: `${year + 1}-05-14`,
-        diaVencimento: 15,
-        status: "suspenso",
-      },
-    ];
+  function fromApi(c) {
+    return {
+      id: String(c.id),
+      nome: c.name,
+      cpf: c.cpf,
+      telefone: c.phone || "",
+      email: c.email || "",
+      placa: c.license_plate,
+      plano: PLANO_FROM_API[c.plan],
+      valor: c.monthly_fee,
+      inicio: c.start_date,
+      fim: c.end_date,
+      diaVencimento: c.due_day,
+      status: STATUS_FROM_API[c.status],
+    };
   }
 
-  function load() {
+  function toApi(m) {
+    return {
+      name: m.nome,
+      cpf: m.cpf,
+      phone: m.telefone || null,
+      email: m.email || null,
+      license_plate: m.placa.replace("-", ""),
+      plan: PLANO_API[m.plano],
+      monthly_fee: Number(m.valor),
+      start_date: m.inicio,
+      end_date: m.fim,
+      due_day: Number(m.diaVencimento),
+      status: STATUS_API[m.status] || "active",
+    };
+  }
+
+  async function reload() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (Array.isArray(saved)) return saved;
-    } catch {
-      /* dados corrompidos: recria abaixo */
+      const data = await Auth.api("/monthly_customers");
+      list = data.monthly_customers.map(fromApi);
+    } catch (error) {
+      Painel.toast(error.message);
     }
-    const initial = seed();
-    save(initial);
-    return initial;
+    render();
   }
 
-  function save(list) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  // Grava no back-end (POST se novo, PUT se existente). Retorna false em caso de erro.
+  async function save(record) {
+    try {
+      if (record.id) {
+        await Auth.api(`/monthly_customers/${record.id}`, { method: "PUT", body: toApi(record) });
+      } else {
+        await Auth.api("/monthly_customers", { method: "POST", body: toApi(record) });
+      }
+      return true;
+    } catch (error) {
+      Painel.toast(error.status === 409 ? "CPF ou placa já vinculados a um contrato vigente." : error.message);
+      return false;
+    }
   }
 
   function effectiveStatus(m) {
@@ -149,7 +147,6 @@ const Mensalistas = (() => {
   }
 
   function render() {
-    const list = load();
     renderStats(list);
 
     const search = el("m-search").value.trim().toLowerCase();
@@ -261,7 +258,7 @@ const Mensalistas = (() => {
     return errors;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (!canEdit) return;
 
@@ -271,7 +268,6 @@ const Mensalistas = (() => {
     data.nome = data.nome.trim();
     data.email = data.email.trim();
 
-    const list = load();
     const errors = validate(data, list);
     form.querySelectorAll("[data-error-for]").forEach((e) => {
       e.textContent = errors[e.dataset.errorFor] || "";
@@ -284,26 +280,17 @@ const Mensalistas = (() => {
       diaVencimento: Number(data.diaVencimento),
     };
 
-    if (record.id) {
-      const index = list.findIndex((m) => m.id === record.id);
-      list[index] = record;
-      Painel.toast("Contrato atualizado.");
-    } else {
-      record.id = newId();
-      list.push(record);
-      Painel.toast("Mensalista cadastrado.");
-    }
+    if (!(await save(record))) return;
 
-    save(list);
+    Painel.toast(record.id ? "Contrato atualizado." : "Mensalista cadastrado.");
     el("mensalista-dialog").close();
-    render();
+    await reload();
   }
 
-  function handleTableClick(event) {
+  async function handleTableClick(event) {
     const button = event.target.closest("button[data-action]");
     if (!button) return;
 
-    const list = load();
     const mensalista = list.find((m) => m.id === button.dataset.id);
     if (!mensalista) return;
 
@@ -316,22 +303,26 @@ const Mensalistas = (() => {
         return;
       case "suspend":
         if (!confirm(`Suspender o contrato de ${mensalista.nome}?`)) return;
-        mensalista.status = "suspenso";
+        if (!(await save({ ...mensalista, status: "suspenso" }))) return;
         Painel.toast("Contrato suspenso.");
         break;
       case "activate":
-        mensalista.status = "ativo";
+        if (!(await save({ ...mensalista, status: "ativo" }))) return;
         Painel.toast("Contrato reativado.");
         break;
       case "delete":
         if (!confirm(`Excluir definitivamente o cadastro de ${mensalista.nome}?`)) return;
-        list.splice(list.indexOf(mensalista), 1);
+        try {
+          await Auth.api(`/monthly_customers/${mensalista.id}`, { method: "DELETE" });
+        } catch (error) {
+          Painel.toast(error.message);
+          return;
+        }
         Painel.toast("Cadastro excluído.");
         break;
     }
 
-    save(list);
-    render();
+    await reload();
   }
 
   function init(session) {
@@ -349,11 +340,7 @@ const Mensalistas = (() => {
     el("m-cpf").addEventListener("input", (e) => (e.target.value = maskCpf(e.target.value)));
     el("m-telefone").addEventListener("input", (e) => (e.target.value = maskPhone(e.target.value)));
 
-    window.addEventListener("storage", (event) => {
-      if (event.key === STORAGE_KEY) render();
-    });
-
-    render();
+    reload();
   }
 
   return { init };

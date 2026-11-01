@@ -63,7 +63,7 @@
       event.target.textContent = visible ? "Mostrar" : "Ocultar";
     });
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
       errorBox.classList.add("hidden");
 
@@ -83,7 +83,7 @@
       if (!valid) return;
 
       try {
-        Auth.login(username, password);
+        await Auth.login(username, password);
         window.location.href = "painel.html";
       } catch (error) {
         errorBox.textContent = error.message;
