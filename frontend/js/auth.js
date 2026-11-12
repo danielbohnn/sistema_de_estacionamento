@@ -19,6 +19,17 @@ const Auth = (() => {
     [ROLES.OPERADOR]: "Operador de Caixa",
   };
 
+  function mensagemErro(dados, status) {
+    if (typeof dados?.detail === "string") return dados.detail;
+    if (Array.isArray(dados?.detail)) {
+      const textos = dados.detail
+        .map((item) => String(item.msg || "").replace(/^Value error,\s*/i, ""))
+        .filter(Boolean);
+      if (textos.length) return textos.join(" ");
+    }
+    return `Erro HTTP ${status}`;
+  }
+
   // Requisição à API. Lança Error com o status HTTP em erro.status.
   async function requisicao(caminho, { metodo = "GET", corpo, token } = {}) {
     const cabecalhos = {};
@@ -40,7 +51,7 @@ const Auth = (() => {
 
     const dados = await resposta.json().catch(() => null);
     if (!resposta.ok) {
-      const erro = new Error(typeof dados?.detail === "string" ? dados.detail : `Erro HTTP ${resposta.status}`);
+      const erro = new Error(mensagemErro(dados, resposta.status));
       erro.status = resposta.status;
       throw erro;
     }

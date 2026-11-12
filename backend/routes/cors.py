@@ -1,7 +1,16 @@
 from fastapi.middleware.cors import CORSMiddleware
 
-# Rotas que o frontend chama de outra origem (RF01 e RF03).
-PREFIXOS_CORS = ("/login", "/logout", "/mensalistas")
+# Rotas que o frontend chama de outra origem.
+PREFIXOS_CORS = (
+    "/login",
+    "/logout",
+    "/mensalistas",
+    "/tarifas",
+    "/entradas",
+    "/saidas",
+    "/tickets",
+    "/catraca",
+)
 
 
 class MiddlewareCORSRestrito:

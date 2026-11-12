@@ -17,6 +17,7 @@ const Painel = (() => {
       section.classList.toggle("hidden", section.id !== `view-${view}`);
     });
     history.replaceState(null, "", `#${view}`);
+    if (view === "tarifas") Tarifas.aoExibir();
   }
 
   function init() {
@@ -35,11 +36,14 @@ const Painel = (() => {
       button.addEventListener("click", () => button.closest("dialog").close());
     });
 
+    const views = ["vagas", "operacao", "mensalistas", "tarifas"];
     const initialView = location.hash.slice(1);
-    showView(["vagas", "mensalistas"].includes(initialView) ? initialView : "vagas");
 
     Vagas.init();
     Mensalistas.init(session);
+    Operacao.init();
+    Tarifas.init(session);
+    showView(views.includes(initialView) ? initialView : "vagas");
   }
 
   return { init, toast };

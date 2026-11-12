@@ -16,7 +16,9 @@
 
     <nav>
       <button class="nav-link active" data-view="vagas">Vagas</button>
+      <button class="nav-link" data-view="operacao">Operação</button>
       <button class="nav-link" data-view="mensalistas">Mensalistas</button>
+      <button class="nav-link" data-view="tarifas">Tarifas</button>
     </nav>
 
     <div class="user-box">
@@ -110,6 +112,111 @@
 
         <div id="spaces-container"></div>
         <p class="label" id="last-update" style="color: var(--muted); font-size: 0.8rem;"></p>
+      </div>
+    </section>
+
+    <!-- RF04 e RF06 - Entrada, ticket e saída -->
+    <section id="view-operacao" class="hidden">
+      <div class="page-header">
+        <div>
+          <h2>Operação do pátio</h2>
+          <p>Gere o ticket na entrada, calcule a saída, confirme o pagamento e libere a catraca.</p>
+        </div>
+      </div>
+
+      <div class="operacao-grid">
+        <div class="card">
+          <h3>Entrada do veículo</h3>
+          <p class="hint">O ticket fica vinculado ao operador logado.</p>
+          <form id="entrada-form" class="stack" novalidate>
+            <div class="field">
+              <label for="op-placa">Placa</label>
+              <input id="op-placa" type="text" maxlength="8" placeholder="ABC1D23" autocomplete="off" style="text-transform: uppercase;" required>
+              <span class="error" id="op-placa-error"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Gerar ticket</button>
+          </form>
+
+          <div id="ticket-impressao" class="ticket hidden">
+            <p class="ticket-local">Estacionamento</p>
+            <h3>Ticket de entrada</h3>
+            <p class="ticket-placa" id="ticket-placa"></p>
+            <p class="ticket-linha">Entrada: <span id="ticket-entrada"></span></p>
+            <p class="ticket-linha">Operador: <span id="ticket-operador"></span></p>
+            <div id="ticket-barras" class="barcode" aria-hidden="true"></div>
+            <p class="barcode-numero" id="ticket-codigo"></p>
+            <p class="hint">Pague no operador de caixa. A catraca lê este código depois do pagamento.</p>
+            <button type="button" id="imprimir-ticket" class="btn btn-outline">Imprimir</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Saída e pagamento</h3>
+          <p class="hint">Consulte o código de barras do ticket.</p>
+          <form id="consulta-form" class="stack" novalidate>
+            <div class="field">
+              <label for="op-codigo">Código de barras</label>
+              <input id="op-codigo" type="text" inputmode="numeric" maxlength="12" placeholder="000000000000" autocomplete="off" required>
+              <span class="error" id="op-codigo-error"></span>
+            </div>
+            <button type="submit" class="btn btn-outline">Consultar</button>
+          </form>
+
+          <div id="caixa-vazio" class="empty">Nenhum ticket consultado.</div>
+          <div id="caixa-resultado" class="hidden">
+            <dl class="resumo" id="caixa-resumo"></dl>
+            <p id="caixa-valor" class="valor-devido hidden"></p>
+            <div id="caixa-alerta" class="alert hidden"></div>
+            <div class="actions" id="caixa-acoes"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RF02 - Gerenciar Tarifas -->
+    <section id="view-tarifas" class="hidden">
+      <div class="page-header">
+        <div>
+          <h2>Tarifas</h2>
+          <p>Regras e valores cobrados na saída. Só uma tarifa fica ativa.</p>
+        </div>
+        <button id="new-tarifa-btn" class="btn btn-primary">+ Nova tarifa</button>
+      </div>
+
+      <div id="tarifa-readonly" class="alert alert-info hidden" style="margin-bottom: 16px;">
+        Somente Administradores podem cadastrar ou alterar tarifas.
+      </div>
+
+      <div class="stats">
+        <div class="stat available">
+          <div class="label">Tarifa ativa</div>
+          <div class="value" id="t-stat-nome">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Primeira hora</div>
+          <div class="value" id="t-stat-primeira">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Hora adicional</div>
+          <div class="value" id="t-stat-adicional">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Primeira hora</th>
+                <th>Hora adicional</th>
+                <th>Situação</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tarifas-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -291,11 +398,51 @@
     </form>
   </dialog>
 
+  <dialog id="tarifa-dialog">
+    <form id="tarifa-form" novalidate>
+      <div class="dialog-header">
+        <h3 id="tarifa-dialog-title">Nova tarifa</h3>
+        <button type="button" class="close-btn" data-close aria-label="Fechar">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" name="id">
+        <div class="field full">
+          <label for="t-nome">Nome</label>
+          <input id="t-nome" name="nome" maxlength="80" required>
+          <span class="error" data-error-for="nome"></span>
+        </div>
+        <div class="field">
+          <label for="t-primeira">Primeira hora (R$)</label>
+          <input id="t-primeira" name="primeira" type="number" min="0" step="0.01" required>
+          <span class="error" data-error-for="primeira"></span>
+        </div>
+        <div class="field">
+          <label for="t-adicional">Hora adicional (R$)</label>
+          <input id="t-adicional" name="adicional" type="number" min="0" step="0.01" required>
+          <span class="error" data-error-for="adicional"></span>
+        </div>
+        <div class="field">
+          <label for="t-ativa">Situação</label>
+          <select id="t-ativa" name="ativa">
+            <option value="true">Ativa</option>
+            <option value="false">Inativa</option>
+          </select>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-outline" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status"></div>
 
   <script src="js/auth.js"></script>
   <script src="js/vagas.js"></script>
   <script src="js/mensalistas.js"></script>
+  <script src="js/operacao.js"></script>
+  <script src="js/tarifas.js"></script>
   <script src="js/painel.js"></script>
 </body>
 </html>
