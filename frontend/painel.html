@@ -5,156 +5,155 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Painel | Sistema de Gerenciamento de Estacionamento</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand">
-      <div class="brand-logo">P</div>
+  <header class="cabecalho">
+    <div class="marca">
+      <div class="marca-logo">P</div>
       <span>Gestão de Estacionamento</span>
     </div>
 
     <nav>
-      <button class="nav-link active" data-view="vagas">Vagas</button>
-      <button class="nav-link" data-view="mensalistas">Mensalistas</button>
+      <button class="aba ativa" data-tela="vagas">Vagas</button>
+      <button class="aba" data-tela="caixa">Caixa</button>
+      <button class="aba" data-tela="mensalistas">Mensalistas</button>
+      <button class="aba so-admin" data-tela="precos">Precificação</button>
+      <button class="aba so-admin" data-tela="relatorios">Relatórios</button>
+      <button class="aba so-admin" data-tela="estrutura">Estrutura</button>
     </nav>
 
-    <div class="user-box">
-      <span id="user-name"></span>
-      <span id="user-role" class="role-badge"></span>
-      <button id="logout-btn" class="btn btn-outline btn-sm">Sair</button>
+    <div class="usuario-logado">
+      <span id="nome-usuario"></span>
+      <span id="perfil-usuario" class="perfil"></span>
+      <a href="catraca.html" target="_blank" class="btn btn-outline btn-sm">Catraca</a>
+      <button id="botao-sair" class="btn btn-outline btn-sm">Sair</button>
     </div>
   </header>
 
-  <main class="app-main">
+  <main class="conteudo">
     <!-- RF05 - Controle de Vagas em Tempo Real -->
-    <section id="view-vagas">
-      <div class="page-header">
+    <section id="tela-vagas">
+      <div class="titulo-pagina">
         <div>
           <h2>Controle de vagas</h2>
           <p>Disponibilidade do pátio atualizada automaticamente.</p>
         </div>
-        <div class="live-indicator">
-          <span id="live-dot" class="live-dot"></span>
-          <span id="live-text">Conectando...</span>
+        <div class="status-conexao">
+          <span id="ponto-conexao" class="ponto-conexao"></span>
+          <span id="texto-conexao">Conectando...</span>
         </div>
       </div>
 
-      <div id="sim-alert" class="alert alert-info hidden" style="margin-bottom: 16px;">
-        API indisponível em <code id="api-url"></code>. Exibindo dados simulados — clique em uma vaga para alterar seu status.
-      </div>
+      <div id="erro-vagas" class="alert alert-error oculto" style="margin-bottom: 16px;"></div>
 
-      <div class="stats">
-        <div class="stat">
-          <div class="label">Total de vagas</div>
-          <div class="value" id="stat-total">0</div>
-          <div class="occupancy-bar"><span id="occupancy-fill" style="width: 0%"></span></div>
-          <div class="label" id="occupancy-text" style="margin-top: 4px;">0% de ocupação</div>
+      <div class="indicadores">
+        <div class="indicador">
+          <div class="rotulo">Total de vagas</div>
+          <div class="valor" id="total-vagas">0</div>
+          <div class="barra-ocupacao"><span id="barra-ocupacao" style="width: 0%"></span></div>
+          <div class="rotulo" id="texto-ocupacao" style="margin-top: 4px;">0% de ocupação</div>
         </div>
-        <div class="stat available">
-          <div class="label">Livres</div>
-          <div class="value" id="stat-available">0</div>
+        <div class="indicador disponivel">
+          <div class="rotulo">Livres</div>
+          <div class="valor" id="total-disponivel">0</div>
         </div>
-        <div class="stat occupied">
-          <div class="label">Ocupadas</div>
-          <div class="value" id="stat-occupied">0</div>
+        <div class="indicador ocupada">
+          <div class="rotulo">Ocupadas</div>
+          <div class="valor" id="total-ocupada">0</div>
         </div>
-        <div class="stat reserved">
-          <div class="label">Reservadas</div>
-          <div class="value" id="stat-reserved">0</div>
+        <div class="indicador reservada">
+          <div class="rotulo">Reservadas</div>
+          <div class="valor" id="total-reservada">0</div>
         </div>
-        <div class="stat maintenance">
-          <div class="label">Em manutenção</div>
-          <div class="value" id="stat-maintenance">0</div>
+        <div class="indicador manutencao">
+          <div class="rotulo">Em manutenção</div>
+          <div class="valor" id="total-manutencao">0</div>
         </div>
       </div>
 
       <div class="card">
-        <div class="toolbar">
-          <div class="field">
-            <label for="filter-floor">Andar</label>
-            <select id="filter-floor">
+        <div class="filtros">
+          <div class="campo">
+            <label for="filtro-andar">Andar</label>
+            <select id="filtro-andar">
               <option value="">Todos</option>
             </select>
           </div>
-          <div class="field">
-            <label for="filter-status">Status</label>
-            <select id="filter-status">
+          <div class="campo">
+            <label for="filtro-status">Status</label>
+            <select id="filtro-status">
               <option value="">Todos</option>
-              <option value="available">Livre</option>
-              <option value="occupied">Ocupada</option>
-              <option value="reserved">Reservada</option>
-              <option value="maintenance">Manutenção</option>
+              <option value="disponivel">Livre</option>
+              <option value="ocupada">Ocupada</option>
+              <option value="reservada">Reservada</option>
+              <option value="manutencao">Manutenção</option>
             </select>
           </div>
-          <div class="field">
-            <label for="filter-type">Tipo</label>
-            <select id="filter-type">
+          <div class="campo">
+            <label for="filtro-tipo">Tipo</label>
+            <select id="filtro-tipo">
               <option value="">Todos</option>
-              <option value="standard">Padrão</option>
-              <option value="accessible">PcD</option>
+              <option value="padrao">Padrão</option>
+              <option value="pcd">PcD</option>
             </select>
           </div>
-          <div class="field grow">
-            <label for="filter-plate">Buscar placa</label>
-            <input id="filter-plate" type="search" placeholder="Ex.: ABC1D23">
+          <div class="campo expandir">
+            <label for="filtro-placa">Buscar placa</label>
+            <input id="filtro-placa" type="search" placeholder="Ex.: ABC1D23">
           </div>
         </div>
 
-        <div class="legend">
-          <span class="available">Livre</span>
-          <span class="occupied">Ocupada</span>
-          <span class="reserved">Reservada</span>
-          <span class="maintenance">Manutenção</span>
+        <div class="legenda">
+          <span class="disponivel">Livre</span>
+          <span class="ocupada">Ocupada</span>
+          <span class="reservada">Reservada</span>
+          <span class="manutencao">Manutenção</span>
         </div>
 
-        <div id="spaces-container"></div>
-        <p class="label" id="last-update" style="color: var(--muted); font-size: 0.8rem;"></p>
+        <div id="mapa-vagas"></div>
+        <p class="rotulo" id="ultima-atualizacao" style="color: var(--muted); font-size: 0.8rem;"></p>
       </div>
     </section>
 
     <!-- RF03 - Gerenciar Mensalistas -->
-    <section id="view-mensalistas" class="hidden">
-      <div class="page-header">
+    <section id="tela-mensalistas" class="oculto">
+      <div class="titulo-pagina">
         <div>
           <h2>Mensalistas</h2>
           <p>Cadastro e gestão dos contratos de clientes mensalistas.</p>
         </div>
-        <button id="new-mensalista-btn" class="btn btn-primary">+ Novo mensalista</button>
+        <button id="botao-novo-mensalista" class="btn btn-primary">+ Novo mensalista</button>
       </div>
 
-      <div id="readonly-alert" class="alert alert-info hidden" style="margin-bottom: 16px;">
-        Somente Administradores podem cadastrar ou alterar contratos. Você está em modo consulta.
-      </div>
-
-      <div class="stats">
-        <div class="stat available">
-          <div class="label">Contratos ativos</div>
-          <div class="value" id="m-stat-ativos">0</div>
+      <div class="indicadores">
+        <div class="indicador disponivel">
+          <div class="rotulo">Contratos ativos</div>
+          <div class="valor" id="total-ativos">0</div>
         </div>
-        <div class="stat reserved">
-          <div class="label">Suspensos</div>
-          <div class="value" id="m-stat-suspensos">0</div>
+        <div class="indicador reservada">
+          <div class="rotulo">Suspensos</div>
+          <div class="valor" id="total-suspensos">0</div>
         </div>
-        <div class="stat occupied">
-          <div class="label">Vencidos</div>
-          <div class="value" id="m-stat-vencidos">0</div>
+        <div class="indicador ocupada">
+          <div class="rotulo">Vencidos</div>
+          <div class="valor" id="total-vencidos">0</div>
         </div>
-        <div class="stat">
-          <div class="label">Receita mensal (ativos)</div>
-          <div class="value" id="m-stat-receita">R$ 0</div>
+        <div class="indicador">
+          <div class="rotulo">Receita mensal prevista</div>
+          <div class="valor" id="receita-mensal">R$ 0</div>
         </div>
       </div>
 
       <div class="card">
-        <div class="toolbar">
-          <div class="field grow">
-            <label for="m-search">Buscar</label>
-            <input id="m-search" type="search" placeholder="Nome, CPF ou placa">
+        <div class="filtros">
+          <div class="campo expandir">
+            <label for="busca-mensalista">Buscar</label>
+            <input id="busca-mensalista" type="search" placeholder="Nome, CPF ou placa">
           </div>
-          <div class="field">
-            <label for="m-filter-status">Situação</label>
-            <select id="m-filter-status">
+          <div class="campo">
+            <label for="filtro-situacao">Situação</label>
+            <select id="filtro-situacao">
               <option value="">Todas</option>
               <option value="ativo">Ativo</option>
               <option value="suspenso">Suspenso</option>
@@ -162,9 +161,9 @@
               <option value="vencido">Vencido</option>
             </select>
           </div>
-          <div class="field">
-            <label for="m-filter-plano">Plano</label>
-            <select id="m-filter-plano">
+          <div class="campo">
+            <label for="filtro-plano">Plano</label>
+            <select id="filtro-plano">
               <option value="">Todos</option>
               <option value="diurno">Diurno</option>
               <option value="noturno">Noturno</option>
@@ -173,7 +172,7 @@
           </div>
         </div>
 
-        <div class="table-wrapper">
+        <div class="tabela">
           <table>
             <thead>
               <tr>
@@ -188,94 +187,292 @@
                 <th></th>
               </tr>
             </thead>
-            <tbody id="mensalistas-tbody"></tbody>
+            <tbody id="lista-mensalistas"></tbody>
           </table>
         </div>
       </div>
     </section>
+
+    <!-- RF06, RF07 e RF08 - Caixa -->
+    <section id="tela-caixa" class="oculto">
+      <div class="titulo-pagina">
+        <div>
+          <h2>Caixa</h2>
+          <p>Leia o código de barras do ticket para calcular o valor e receber o pagamento.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <form id="form-ticket" class="filtros">
+          <div class="campo expandir">
+            <label for="codigo-ticket">Código do ticket</label>
+            <input id="codigo-ticket" inputmode="numeric" placeholder="Leia ou digite os 12 números" autocomplete="off">
+          </div>
+          <div class="campo">
+            <label for="codigo-desconto">Desconto (opcional)</label>
+            <input id="codigo-desconto" placeholder="Ex.: CONV10" style="text-transform: uppercase;">
+          </div>
+          <div class="campo">
+            <label>&nbsp;</label>
+            <button type="submit" class="btn btn-primary">Calcular</button>
+          </div>
+        </form>
+        <div id="erro-caixa" class="alert alert-error oculto"></div>
+
+        <div id="resultado-caixa" class="oculto">
+          <dl id="dados-ticket" class="resumo"></dl>
+
+          <div id="area-pagamento">
+            <div class="formas">
+              <label><input type="radio" name="forma" value="cartao" checked> Cartão</label>
+              <label><input type="radio" name="forma" value="pix"> Pix</label>
+            </div>
+
+            <div id="campos-cartao" class="grade-campos">
+              <div class="campo">
+                <label for="cartao-numero">Número do cartão</label>
+                <input id="cartao-numero" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000">
+              </div>
+              <div class="campo">
+                <label for="cartao-validade">Validade</label>
+                <input id="cartao-validade" maxlength="5" placeholder="MM/AA">
+              </div>
+              <div class="campo">
+                <label for="cartao-cvv">CVV</label>
+                <input id="cartao-cvv" inputmode="numeric" maxlength="4" placeholder="000">
+              </div>
+            </div>
+
+            <div id="area-pix" class="oculto">
+              <p class="rotulo">Pix copia e cola:</p>
+              <textarea id="pix-codigo" rows="3" readonly></textarea>
+              <button id="botao-confirmar-pix" class="btn btn-primary">Confirmar recebimento do Pix</button>
+            </div>
+
+            <div id="erro-pagamento" class="alert alert-error oculto"></div>
+            <button id="botao-pagar" class="btn btn-primary">Pagar</button>
+
+            <div id="dica-cartao" class="dica">
+              <strong>Cartões para teste</strong>
+              <span>Aprovado: <code>4111 1111 1111 1111</code></span>
+              <span>Recusado: <code>4000 0000 0000 0002</code></span>
+              <span>Validade: qualquer data futura, ex.: <code>12/30</code> · CVV: <code>123</code></span>
+            </div>
+          </div>
+
+          <button id="botao-isento" class="btn btn-primary oculto">Liberar sem cobrança</button>
+          <div id="aviso-mensalista" class="alert alert-info oculto">
+            Ticket de mensalista: não precisa passar no caixa. A saída é liberada direto na catraca.
+          </div>
+          <div id="mensagem-pagamento" class="alert oculto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RF02 - Gerenciar Tarifas e RF08 - Aplicar Desconto -->
+    <section id="tela-precos" class="oculto">
+      <div class="duas-colunas">
+        <div>
+          <div class="titulo-pagina">
+            <div>
+              <h2>Tarifas</h2>
+              <p>A tarifa ativa é usada no cálculo da saída.</p>
+            </div>
+            <button id="botao-nova-tarifa" class="btn btn-primary">+ Nova tarifa</button>
+          </div>
+          <div class="card tabela">
+            <table>
+              <thead>
+                <tr><th>Nome</th><th>1ª hora</th><th>Hora adicional</th><th>Situação</th><th></th></tr>
+              </thead>
+              <tbody id="lista-tarifas"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="titulo-pagina">
+            <div>
+              <h2>Descontos</h2>
+              <p>Convênio (%), voucher (R$) ou tolerância (min).</p>
+            </div>
+            <button id="botao-novo-desconto" class="btn btn-primary">+ Novo desconto</button>
+          </div>
+          <div class="card tabela">
+            <table>
+              <thead>
+                <tr><th>Código</th><th>Descrição</th><th>Tipo</th><th>Valor</th><th>Situação</th><th></th></tr>
+              </thead>
+              <tbody id="lista-descontos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RF09 - Gerar Relatórios -->
+    <section id="tela-relatorios" class="oculto">
+      <div class="titulo-pagina">
+        <div>
+          <h2>Relatórios</h2>
+          <p>Fluxo de caixa e controle do pátio no período.</p>
+        </div>
+        <button id="botao-imprimir-relatorio" class="btn btn-outline">Imprimir</button>
+      </div>
+
+      <form id="form-relatorio" class="card filtros">
+        <div class="campo">
+          <label for="relatorio-inicio">Início</label>
+          <input id="relatorio-inicio" type="date" required>
+        </div>
+        <div class="campo">
+          <label for="relatorio-fim">Fim</label>
+          <input id="relatorio-fim" type="date" required>
+        </div>
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button type="submit" class="btn btn-primary">Gerar</button>
+        </div>
+      </form>
+
+      <div id="conteudo-relatorio"></div>
+    </section>
+
+    <!-- RF11 - Gerenciar Estrutura Física do Pátio -->
+    <section id="tela-estrutura" class="oculto">
+      <div class="titulo-pagina">
+        <div>
+          <h2>Estrutura do pátio</h2>
+          <p>Defina andares e vagas. Clique nas vagas para selecionar e altere várias de uma vez.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Andares</h3>
+        <div id="lista-andares" class="grade-campos"></div>
+        <div class="acoes">
+          <button id="botao-adicionar-andar" class="btn btn-outline btn-sm">+ Andar</button>
+          <button id="botao-remover-andar" class="btn btn-outline btn-sm">− Andar</button>
+          <button id="botao-salvar-estrutura" class="btn btn-primary btn-sm">Salvar estrutura</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="filtros">
+          <div class="campo">
+            <label for="massa-tipo">Tipo</label>
+            <select id="massa-tipo">
+              <option value="">Manter</option>
+              <option value="padrao">Padrão</option>
+              <option value="pcd">PcD</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="massa-status">Status</label>
+            <select id="massa-status">
+              <option value="">Manter</option>
+              <option value="disponivel">Livre</option>
+              <option value="reservada">Reservada</option>
+              <option value="manutencao">Manutenção</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label>&nbsp;</label>
+            <button id="botao-aplicar-massa" class="btn btn-primary">Aplicar às selecionadas</button>
+          </div>
+          <div class="campo">
+            <label>&nbsp;</label>
+            <button id="botao-limpar-selecao" class="btn btn-outline">Limpar seleção</button>
+          </div>
+        </div>
+        <p class="rotulo" id="total-selecionadas">0 vaga(s) selecionada(s)</p>
+        <div id="mapa-estrutura"></div>
+      </div>
+    </section>
   </main>
 
-  <!-- Detalhe da vaga (modo simulado) -->
-  <dialog id="space-dialog">
+  <dialog id="janela-vaga">
     <div class="dialog-header">
-      <h3 id="space-dialog-title">Vaga</h3>
-      <button class="close-btn" data-close aria-label="Fechar">&times;</button>
+      <h3 id="titulo-vaga">Vaga</h3>
+      <button class="btn-fechar" data-fechar aria-label="Fechar">&times;</button>
     </div>
     <div class="dialog-body">
-      <div class="full" id="space-dialog-info"></div>
-      <div class="field full" id="space-plate-field">
-        <label for="space-plate">Placa do veículo</label>
-        <input id="space-plate" type="text" maxlength="8" placeholder="ABC1D23" style="text-transform: uppercase;">
-        <span class="error" id="space-plate-error"></span>
+      <div class="inteiro" id="dados-vaga"></div>
+      <div class="campo inteiro" id="campo-placa-vaga">
+        <label for="placa-vaga">Placa do veículo</label>
+        <div class="com-sugestoes">
+          <input id="placa-vaga" type="text" maxlength="8" placeholder="ABC1D23" style="text-transform: uppercase;" autocomplete="off">
+          <div id="sugestoes-placa" class="sugestoes oculto"></div>
+        </div>
+        <span class="erro" id="erro-placa-vaga"></span>
       </div>
     </div>
-    <div class="dialog-footer" id="space-dialog-actions"></div>
+    <div class="dialog-footer" id="acoes-vaga"></div>
   </dialog>
 
-  <!-- Cadastro / edição de mensalista -->
-  <dialog id="mensalista-dialog">
-    <form id="mensalista-form" novalidate>
+  <dialog id="janela-mensalista">
+    <form id="form-mensalista" novalidate>
       <div class="dialog-header">
-        <h3 id="mensalista-dialog-title">Novo mensalista</h3>
-        <button type="button" class="close-btn" data-close aria-label="Fechar">&times;</button>
+        <h3 id="titulo-mensalista">Novo mensalista</h3>
+        <button type="button" class="btn-fechar" data-fechar aria-label="Fechar">&times;</button>
       </div>
       <div class="dialog-body">
         <input type="hidden" name="id">
-        <div class="field full">
+        <div class="campo inteiro">
           <label for="m-nome">Nome completo</label>
           <input id="m-nome" name="nome" required>
-          <span class="error" data-error-for="nome"></span>
+          <span class="erro" data-erro="nome"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-cpf">CPF</label>
           <input id="m-cpf" name="cpf" placeholder="000.000.000-00" maxlength="14" required>
-          <span class="error" data-error-for="cpf"></span>
+          <span class="erro" data-erro="cpf"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-telefone">Telefone</label>
           <input id="m-telefone" name="telefone" placeholder="(00) 00000-0000" maxlength="15">
-          <span class="error" data-error-for="telefone"></span>
+          <span class="erro" data-erro="telefone"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-email">E-mail</label>
           <input id="m-email" name="email" type="email">
-          <span class="error" data-error-for="email"></span>
+          <span class="erro" data-erro="email"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-placa">Placa do veículo</label>
           <input id="m-placa" name="placa" placeholder="ABC1D23" maxlength="8" style="text-transform: uppercase;" required>
-          <span class="error" data-error-for="placa"></span>
+          <span class="erro" data-erro="placa"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-plano">Plano</label>
           <select id="m-plano" name="plano" required>
             <option value="diurno">Diurno (07h–19h)</option>
             <option value="noturno">Noturno (19h–07h)</option>
             <option value="integral">Integral (24h)</option>
           </select>
-          <span class="error" data-error-for="plano"></span>
+          <span class="erro" data-erro="plano"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-valor">Valor mensal (R$)</label>
-          <input id="m-valor" name="valor" type="number" min="0" step="0.01" required>
-          <span class="error" data-error-for="valor"></span>
+          <input id="m-valor" name="valor_mensal" type="number" min="0" step="0.01" required>
+          <span class="erro" data-erro="valor_mensal"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-inicio">Início do contrato</label>
-          <input id="m-inicio" name="inicio" type="date" required>
-          <span class="error" data-error-for="inicio"></span>
+          <input id="m-inicio" name="data_inicio" type="date" required>
+          <span class="erro" data-erro="data_inicio"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-fim">Fim do contrato</label>
-          <input id="m-fim" name="fim" type="date" required>
-          <span class="error" data-error-for="fim"></span>
+          <input id="m-fim" name="data_fim" type="date" required>
+          <span class="erro" data-erro="data_fim"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-dia">Dia de vencimento</label>
-          <input id="m-dia" name="diaVencimento" type="number" min="1" max="28" required>
-          <span class="error" data-error-for="diaVencimento"></span>
+          <input id="m-dia" name="dia_vencimento" type="number" min="1" max="28" required>
+          <span class="erro" data-erro="dia_vencimento"></span>
         </div>
-        <div class="field">
+        <div class="campo">
           <label for="m-status">Situação</label>
           <select id="m-status" name="status">
             <option value="ativo">Ativo</option>
@@ -285,7 +482,87 @@
         </div>
       </div>
       <div class="dialog-footer">
-        <button type="button" class="btn btn-outline" data-close>Cancelar</button>
+        <button type="button" class="btn btn-outline" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="janela-tarifa">
+    <form id="form-tarifa" novalidate>
+      <div class="dialog-header">
+        <h3 id="titulo-tarifa">Nova tarifa</h3>
+        <button type="button" class="btn-fechar" data-fechar aria-label="Fechar">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" name="id">
+        <div class="campo inteiro">
+          <label for="t-nome">Nome</label>
+          <input id="t-nome" name="nome" required>
+        </div>
+        <div class="campo">
+          <label for="t-primeira">Primeira hora (R$)</label>
+          <input id="t-primeira" name="valor_primeira_hora" type="number" min="0" step="0.01" required>
+        </div>
+        <div class="campo">
+          <label for="t-adicional">Hora adicional (R$)</label>
+          <input id="t-adicional" name="valor_hora_adicional" type="number" min="0" step="0.01" required>
+        </div>
+        <div class="campo">
+          <label for="t-ativa">Situação</label>
+          <select id="t-ativa" name="ativa">
+            <option value="true">Ativa (usada no cálculo)</option>
+            <option value="false">Inativa</option>
+          </select>
+        </div>
+        <span class="erro inteiro" id="erro-tarifa"></span>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-outline" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="janela-desconto">
+    <form id="form-desconto" novalidate>
+      <div class="dialog-header">
+        <h3 id="titulo-desconto">Novo desconto</h3>
+        <button type="button" class="btn-fechar" data-fechar aria-label="Fechar">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" name="id">
+        <div class="campo">
+          <label for="d-codigo">Código</label>
+          <input id="d-codigo" name="codigo" required style="text-transform: uppercase;">
+        </div>
+        <div class="campo">
+          <label for="d-tipo">Tipo</label>
+          <select id="d-tipo" name="tipo">
+            <option value="percentual">Convênio (% do valor)</option>
+            <option value="valor">Voucher (R$)</option>
+            <option value="minutos">Tolerância (minutos)</option>
+          </select>
+        </div>
+        <div class="campo inteiro">
+          <label for="d-descricao">Descrição</label>
+          <input id="d-descricao" name="descricao" required>
+        </div>
+        <div class="campo">
+          <label for="d-valor">Valor</label>
+          <input id="d-valor" name="valor" type="number" min="0" step="0.01" required>
+        </div>
+        <div class="campo">
+          <label for="d-ativo">Situação</label>
+          <select id="d-ativo" name="ativo">
+            <option value="true">Ativo</option>
+            <option value="false">Inativo</option>
+          </select>
+        </div>
+        <span class="erro inteiro" id="erro-desconto"></span>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-outline" data-fechar>Cancelar</button>
         <button type="submit" class="btn btn-primary">Salvar</button>
       </div>
     </form>
@@ -293,9 +570,14 @@
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script src="js/auth.js"></script>
+  <script src="js/autenticacao.js"></script>
   <script src="js/vagas.js"></script>
+  <script src="js/caixa.js"></script>
   <script src="js/mensalistas.js"></script>
+  <script src="js/tarifas.js"></script>
+  <script src="js/descontos.js"></script>
+  <script src="js/relatorios.js"></script>
+  <script src="js/estrutura.js"></script>
   <script src="js/painel.js"></script>
 </body>
 </html>

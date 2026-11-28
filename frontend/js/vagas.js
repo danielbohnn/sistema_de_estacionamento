@@ -1,327 +1,317 @@
-// RF05 - Controle de Vagas em Tempo Real
+// RF05 - Controle de Vagas em Tempo Real (atualiza a cada 3 s)
 
 const Vagas = (() => {
-  const API_URL = "http://localhost:8000";
-  const POLL_INTERVAL_MS = 3000;
-  const SIMULATION_TICK_MS = 6000;
-  const STORAGE_KEY = "estacionamento.vagasSimuladas";
+  const INTERVALO_MS = 3000;
+  const PADRAO_PLACA = /^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/;
 
-  const STATUS_LABELS = {
-    available: "Livre",
-    occupied: "Ocupada",
-    reserved: "Reservada",
-    maintenance: "Manutenção",
+  const NOMES_STATUS = {
+    disponivel: "Livre",
+    ocupada: "Ocupada",
+    reservada: "Reservada",
+    manutencao: "Manutenção",
   };
 
-  const TYPE_LABELS = {
-    standard: "Padrão",
-    accessible: "PcD",
+  // Para o aviso "Vaga 03 agora está em manutenção."
+  const ESTADO_STATUS = {
+    disponivel: "livre",
+    ocupada: "ocupada",
+    reservada: "reservada",
+    manutencao: "em manutenção",
   };
 
-  const PLATE_REGEX = /^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/;
+  const NOMES_TIPO = {
+    padrao: "Padrão",
+    pcd: "PcD",
+  };
 
-  let spaces = [];
-  let previousStatus = new Map();
-  let simulated = false;
-  let modeInitialized = false;
-  let selectedSpaceId = null;
-  let simulationTimer = null;
+  const NOMES_PLANO = { diurno: "Diurno (07h–19h)", noturno: "Noturno (19h–07h)", integral: "Integral (24h)" };
+  const NOMES_SITUACAO = { ativo: "Ativo", suspenso: "Suspenso", vencido: "Vencido" };
+
+  let vagas = [];
+  let statusAnterior = new Map();
 
   const el = (id) => document.getElementById(id);
+  const numero = (id) => String(id).padStart(2, "0");
 
-  function randomPlate() {
-    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    const pick = () => letters[Math.floor(Math.random() * letters.length)];
-    const digit = () => Math.floor(Math.random() * 10);
-    return `${pick()}${pick()}${pick()}${digit()}${pick()}${digit()}${digit()}`;
-  }
+  // Mensalista que vai pagar a entrada (fora do plano, suspenso...) aparece como "Mensalista (ticket)".
+  const origem = (vaga) => {
+    if (!vaga.ticket) return "";
+    if (!vaga.mensalista) return "Ticket";
+    return vaga.mensalista.cobranca ? "Mensalista (ticket)" : "Mensalista";
+  };
 
-  function createSimulatedSpaces() {
-    const list = [];
-    let id = 1;
-    for (let floor = 1; floor <= 2; floor++) {
-      for (let i = 0; i < 12; i++) {
-        const roll = Math.random();
-        const status =
-          roll < 0.45 ? "occupied" : roll < 0.55 ? "reserved" : roll < 0.6 ? "maintenance" : "available";
-        list.push({
-          parking_space_id: id,
-          floor,
-          type: i < 2 ? "accessible" : "standard",
-          status,
-          vehicle_id: status === "occupied" || status === "reserved" ? randomPlate() : null,
-        });
-        id++;
-      }
-    }
-    return list;
-  }
-
-  function loadSimulated() {
+  async function atualizar() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (Array.isArray(saved) && saved.length) return saved;
-    } catch {
-      /* dados corrompidos: recria abaixo */
-    }
-    const created = createSimulatedSpaces();
-    saveSimulated(created);
-    return created;
-  }
-
-  function saveSimulated(list) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  }
-
-  function simulateMovement() {
-    if (!simulated) return;
-    const list = loadSimulated();
-    const candidates = list.filter(
-      (s) => s.parking_space_id !== selectedSpaceId && (s.status === "available" || s.status === "occupied"),
-    );
-    if (!candidates.length) return;
-
-    const target = candidates[Math.floor(Math.random() * candidates.length)];
-    if (target.status === "available") {
-      target.status = "occupied";
-      target.vehicle_id = randomPlate();
-    } else {
-      target.status = "available";
-      target.vehicle_id = null;
-    }
-    saveSimulated(list);
-    applySpaces(list);
-  }
-
-  async function fetchFromApi() {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
-    try {
-      const response = await fetch(`${API_URL}/parking_spaces`, { signal: controller.signal });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json();
-      return data.parking_spaces || [];
-    } finally {
-      clearTimeout(timeout);
+      const dados = await Autenticacao.api("/vagas");
+      mostrarConexao(true);
+      aplicar(dados.vagas);
+    } catch (erro) {
+      mostrarConexao(false, erro.message);
     }
   }
 
-  async function refresh() {
-    try {
-      const list = await fetchFromApi();
-      setMode(false);
-      applySpaces(list);
-    } catch {
-      setMode(true);
-      applySpaces(loadSimulated());
-    }
+  function mostrarConexao(conectado, mensagem = "") {
+    el("ponto-conexao").classList.toggle("desconectado", !conectado);
+    el("texto-conexao").textContent = conectado ? "Ao vivo" : "Sem conexão";
+    el("erro-vagas").textContent = mensagem;
+    el("erro-vagas").classList.toggle("oculto", conectado);
   }
 
-  function setMode(isSimulated) {
-    if (modeInitialized && simulated === isSimulated) return;
-    modeInitialized = true;
-    simulated = isSimulated;
-
-    el("sim-alert").classList.toggle("hidden", !simulated);
-    el("live-dot").classList.toggle("offline", simulated);
-    el("live-text").textContent = simulated ? "Modo simulado" : "Ao vivo (API)";
-
-    if (simulated && simulationTimer === null) {
-      simulationTimer = setInterval(simulateMovement, SIMULATION_TICK_MS);
-    } else if (!simulated && simulationTimer !== null) {
-      clearInterval(simulationTimer);
-      simulationTimer = null;
-    }
+  function aplicar(lista) {
+    vagas = lista;
+    atualizarFiltroAndar();
+    mostrarIndicadores();
+    mostrarMapa();
+    el("ultima-atualizacao").textContent = `Última atualização: ${new Date().toLocaleTimeString("pt-BR")}`;
   }
 
-  function applySpaces(list) {
-    spaces = list;
-    updateFloorFilter();
-    renderStats();
-    renderGrid();
-    el("last-update").textContent = `Última atualização: ${new Date().toLocaleTimeString("pt-BR")}`;
-  }
+  function atualizarFiltroAndar() {
+    const filtro = el("filtro-andar");
+    const andares = [...new Set(vagas.map((v) => v.andar))].sort((a, b) => a - b);
+    const existentes = [...filtro.options].slice(1).map((o) => o.value);
+    if (existentes.join() === andares.join()) return;
 
-  function updateFloorFilter() {
-    const select = el("filter-floor");
-    const floors = [...new Set(spaces.map((s) => s.floor))].sort((a, b) => a - b);
-    const current = select.value;
-    const existing = [...select.options].slice(1).map((o) => o.value);
-    if (existing.join() === floors.join()) return;
-
-    select.innerHTML = '<option value="">Todos</option>';
-    floors.forEach((floor) => {
-      const option = document.createElement("option");
-      option.value = floor;
-      option.textContent = `${floor}º andar`;
-      select.appendChild(option);
+    const atual = filtro.value;
+    filtro.innerHTML = '<option value="">Todos</option>';
+    andares.forEach((andar) => {
+      const opcao = document.createElement("option");
+      opcao.value = andar;
+      opcao.textContent = `${andar}º andar`;
+      filtro.appendChild(opcao);
     });
-    select.value = floors.map(String).includes(current) ? current : "";
+    filtro.value = andares.map(String).includes(atual) ? atual : "";
   }
 
-  function renderStats() {
-    const count = (status) => spaces.filter((s) => s.status === status).length;
-    const total = spaces.length;
-    const occupied = count("occupied");
-    const occupancy = total ? Math.round(((occupied + count("reserved")) / total) * 100) : 0;
+  function mostrarIndicadores() {
+    const contar = (status) => vagas.filter((v) => v.status === status).length;
+    const total = vagas.length;
+    const ocupacao = total ? Math.round(((contar("ocupada") + contar("reservada")) / total) * 100) : 0;
 
-    el("stat-total").textContent = total;
-    el("stat-available").textContent = count("available");
-    el("stat-occupied").textContent = occupied;
-    el("stat-reserved").textContent = count("reserved");
-    el("stat-maintenance").textContent = count("maintenance");
-    el("occupancy-fill").style.width = `${occupancy}%`;
-    el("occupancy-text").textContent = `${occupancy}% de ocupação`;
+    el("total-vagas").textContent = total;
+    Object.keys(NOMES_STATUS).forEach((status) => {
+      el(`total-${status}`).textContent = contar(status);
+    });
+    el("barra-ocupacao").style.width = `${ocupacao}%`;
+    el("texto-ocupacao").textContent = `${ocupacao}% de ocupação`;
   }
 
-  function filteredSpaces() {
-    const floor = el("filter-floor").value;
-    const status = el("filter-status").value;
-    const type = el("filter-type").value;
-    const plate = el("filter-plate").value.trim().toUpperCase().replace("-", "");
+  function vagasFiltradas() {
+    const andar = el("filtro-andar").value;
+    const status = el("filtro-status").value;
+    const tipo = el("filtro-tipo").value;
+    const placa = el("filtro-placa").value.trim().toUpperCase().replace("-", "");
 
-    return spaces.filter(
-      (s) =>
-        (!floor || String(s.floor) === floor) &&
-        (!status || s.status === status) &&
-        (!type || s.type === type) &&
-        (!plate || (s.vehicle_id || "").toUpperCase().replace("-", "").includes(plate)),
+    return vagas.filter(
+      (v) =>
+        (!andar || String(v.andar) === andar) &&
+        (!status || v.status === status) &&
+        (!tipo || v.tipo === tipo) &&
+        (!placa || (v.placa || "").includes(placa)),
     );
   }
 
-  function renderGrid() {
-    const container = el("spaces-container");
-    const list = filteredSpaces();
-    container.innerHTML = "";
+  function mostrarMapa() {
+    const mapa = el("mapa-vagas");
+    const lista = vagasFiltradas();
+    mapa.innerHTML = "";
 
-    if (!list.length) {
-      container.innerHTML = '<p class="empty">Nenhuma vaga encontrada com os filtros aplicados.</p>';
+    if (!lista.length) {
+      mapa.innerHTML = '<p class="vazio">Nenhuma vaga encontrada com os filtros aplicados.</p>';
       return;
     }
 
-    const byFloor = new Map();
-    list.forEach((s) => {
-      if (!byFloor.has(s.floor)) byFloor.set(s.floor, []);
-      byFloor.get(s.floor).push(s);
+    const porAndar = new Map();
+    lista.forEach((v) => {
+      if (!porAndar.has(v.andar)) porAndar.set(v.andar, []);
+      porAndar.get(v.andar).push(v);
     });
 
-    [...byFloor.keys()].sort((a, b) => a - b).forEach((floor) => {
-      const floorSpaces = byFloor.get(floor).sort((a, b) => a.parking_space_id - b.parking_space_id);
-      const free = floorSpaces.filter((s) => s.status === "available").length;
+    [...porAndar.keys()].sort((a, b) => a - b).forEach((andar) => {
+      const vagasAndar = porAndar.get(andar);
+      const livres = vagasAndar.filter((v) => v.status === "disponivel").length;
 
-      const section = document.createElement("div");
-      section.className = "floor";
-      section.innerHTML = `<h3>${floor}º andar — ${free} livre(s) de ${floorSpaces.length}</h3>`;
+      const secao = document.createElement("div");
+      secao.className = "andar";
+      secao.innerHTML = `<h3>${andar}º andar · ${livres} livre(s) de ${vagasAndar.length}</h3>`;
 
-      const grid = document.createElement("div");
-      grid.className = "spaces-grid";
+      const grade = document.createElement("div");
+      grade.className = "grade-vagas";
 
-      floorSpaces.forEach((space) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = `space ${space.status}`;
-        const prev = previousStatus.get(space.parking_space_id);
-        if (prev && prev !== space.status) button.classList.add("changed");
+      vagasAndar.forEach((vaga) => {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = `vaga ${vaga.status}`;
+        const anterior = statusAnterior.get(vaga.id);
+        if (anterior && anterior !== vaga.status) botao.classList.add("alterada");
 
-        button.innerHTML = `
-          <span class="number">Vaga ${String(space.parking_space_id).padStart(2, "0")}</span>
-          <span class="meta">${STATUS_LABELS[space.status] || space.status} · ${TYPE_LABELS[space.type] || space.type}</span>
-          <span class="plate">${space.vehicle_id || "&nbsp;"}</span>
+        botao.innerHTML = `
+          <span class="numero">Vaga ${numero(vaga.id)}</span>
+          <span class="detalhes">${NOMES_STATUS[vaga.status]} · ${NOMES_TIPO[vaga.tipo]}</span>
+          <span class="placa">${vaga.placa || "&nbsp;"}</span>
+          ${origem(vaga) ? `<span class="origem">${origem(vaga)}</span>` : ""}
         `;
-        button.addEventListener("click", () => openSpaceDialog(space.parking_space_id));
-        grid.appendChild(button);
+        botao.addEventListener("click", () => abrirVaga(vaga.id));
+        grade.appendChild(botao);
       });
 
-      section.appendChild(grid);
-      container.appendChild(section);
+      secao.appendChild(grade);
+      mapa.appendChild(secao);
     });
 
-    previousStatus = new Map(spaces.map((s) => [s.parking_space_id, s.status]));
+    statusAnterior = new Map(vagas.map((v) => [v.id, v.status]));
   }
 
-  function openSpaceDialog(spaceId) {
-    const space = spaces.find((s) => s.parking_space_id === spaceId);
-    if (!space) return;
-    selectedSpaceId = spaceId;
+  function abrirVaga(id) {
+    const vaga = vagas.find((v) => v.id === id);
+    if (!vaga) return;
 
-    const dialog = el("space-dialog");
-    el("space-dialog-title").textContent = `Vaga ${String(space.parking_space_id).padStart(2, "0")}`;
-    el("space-dialog-info").innerHTML = `
-      <p><strong>Andar:</strong> ${space.floor}º &nbsp; <strong>Tipo:</strong> ${TYPE_LABELS[space.type] || space.type}</p>
-      <p><strong>Status:</strong> ${STATUS_LABELS[space.status] || space.status}
-      ${space.vehicle_id ? `&nbsp; <strong>Veículo:</strong> ${space.vehicle_id}` : ""}</p>
-      ${simulated ? "" : '<p class="alert alert-info">Alterações de status serão habilitadas quando a API expuser os endpoints de ocupação.</p>'}
+    el("titulo-vaga").textContent = `Vaga ${numero(vaga.id)}`;
+    el("dados-vaga").innerHTML = `
+      <p><strong>Andar:</strong> ${vaga.andar}º &nbsp; <strong>Tipo:</strong> ${NOMES_TIPO[vaga.tipo]}</p>
+      <p><strong>Status:</strong> ${NOMES_STATUS[vaga.status]}
+      ${vaga.placa ? `&nbsp; <strong>Veículo:</strong> ${vaga.placa}` : ""}</p>
+      ${vaga.ticket ? `<p><strong>Ticket:</strong> ${vaga.ticket}</p>` : ""}
+      ${vaga.mensalista ? `
+        <p><strong>Mensalista:</strong> ${Painel.escaparHtml(vaga.mensalista.nome)}</p>
+        <p><strong>Plano:</strong> ${NOMES_PLANO[vaga.mensalista.plano]} &nbsp;
+          <strong>Situação:</strong>
+          <span class="badge badge-${vaga.mensalista.situacao}">${NOMES_SITUACAO[vaga.mensalista.situacao]}</span></p>
+        ${vaga.ticket && vaga.mensalista.cobranca ? `<p><strong>Cobrança:</strong> avulso, ${vaga.mensalista.cobranca}</p>` : ""}` : ""}
     `;
 
-    const plateField = el("space-plate-field");
-    const plateInput = el("space-plate");
-    plateInput.value = "";
-    el("space-plate-error").textContent = "";
-    plateField.classList.toggle("hidden", !simulated || space.status !== "available");
+    el("placa-vaga").value = "";
+    el("erro-placa-vaga").textContent = "";
+    esconderSugestoes();
+    carregarMensalistas();
+    const reservaSemPlaca = vaga.status === "reservada" && !vaga.placa;
+    el("campo-placa-vaga").classList.toggle("oculto", vaga.status !== "disponivel" && !reservaSemPlaca);
 
-    const actions = el("space-dialog-actions");
-    actions.innerHTML = "";
-    const addAction = (label, cls, handler) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `btn ${cls}`;
-      btn.textContent = label;
-      btn.addEventListener("click", handler);
-      actions.appendChild(btn);
+    const acoes = el("acoes-vaga");
+    acoes.innerHTML = "";
+    const adicionar = (rotulo, classe, status, pedePlaca = false) => {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = `btn ${classe}`;
+      botao.textContent = rotulo;
+      botao.addEventListener("click", () => alterarStatus(vaga, status, pedePlaca));
+      acoes.appendChild(botao);
     };
 
-    if (simulated) {
-      if (space.status === "available") {
-        addAction("Reservar", "btn-outline", () => changeStatus(space, "reserved", true));
-        addAction("Manutenção", "btn-outline", () => changeStatus(space, "maintenance"));
-        addAction("Ocupar", "btn-primary", () => changeStatus(space, "occupied", true));
-      } else if (space.status === "occupied") {
-        addAction("Liberar vaga", "btn-primary", () => changeStatus(space, "available"));
-      } else {
-        addAction("Tornar livre", "btn-primary", () => changeStatus(space, "available"));
-      }
+    if (vaga.status === "disponivel") {
+      adicionar("Reservar", "btn-outline", "reservada", true);
+      adicionar("Manutenção", "btn-outline", "manutencao");
+      adicionar("Ocupar", "btn-primary", "ocupada", true);
+    } else if (vaga.status === "ocupada") {
+      adicionar("Liberar vaga", "btn-primary", "disponivel");
+    } else if (vaga.status === "reservada") {
+      adicionar("Cancelar reserva", "btn-outline", "disponivel");
+      adicionar("Ocupar", "btn-primary", "ocupada", reservaSemPlaca);
+    } else {
+      adicionar("Encerrar manutenção", "btn-primary", "disponivel");
     }
-    addAction("Fechar", "btn-outline", () => dialog.close());
 
-    dialog.showModal();
+    const fechar = document.createElement("button");
+    fechar.type = "button";
+    fechar.className = "btn btn-outline";
+    fechar.textContent = "Fechar";
+    fechar.addEventListener("click", () => el("janela-vaga").close());
+    acoes.appendChild(fechar);
+
+    el("janela-vaga").showModal();
   }
 
-  function changeStatus(space, status, needsPlate = false) {
-    let plate = null;
-    if (needsPlate) {
-      plate = el("space-plate").value.trim().toUpperCase();
-      if (!PLATE_REGEX.test(plate)) {
-        el("space-plate-error").textContent = "Placa inválida. Use o formato ABC1234 ou ABC1D23.";
+  // Sugestões do campo de placa: os mensalistas com contrato não cancelado.
+  let mensalistas = [];
+
+  async function carregarMensalistas() {
+    try {
+      const resposta = await Autenticacao.api("/mensalistas");
+      mensalistas = resposta.mensalistas.filter((m) => m.status !== "cancelado");
+    } catch {
+      mensalistas = [];
+    }
+  }
+
+  function mostrarSugestoes() {
+    const texto = el("placa-vaga").value.trim().toUpperCase();
+    const encontrados = mensalistas.filter(
+      (m) => m.placa.includes(texto) || m.nome.toUpperCase().includes(texto),
+    );
+    el("sugestoes-placa").innerHTML = encontrados
+      .map((m) => `<button type="button" data-placa="${m.placa}"><strong>${m.placa}</strong> · ${Painel.escaparHtml(m.nome)}</button>`)
+      .join("");
+    el("sugestoes-placa").classList.toggle("oculto", encontrados.length === 0);
+  }
+
+  const esconderSugestoes = () => el("sugestoes-placa").classList.add("oculto");
+
+  async function alterarStatus(vaga, status, pedePlaca) {
+    if (vaga.ticket && status === "disponivel") {
+      const dono = vaga.mensalista
+        ? `do mensalista ${vaga.mensalista.nome} (placa ${vaga.placa})`
+        : `da placa ${vaga.placa}`;
+      if (!confirm(`Liberar a vaga ${numero(vaga.id)}?\n\nAo liberar, o ticket ${dono} será encerrado.`)) return;
+    }
+
+    const corpo = { status };
+    if (pedePlaca) {
+      const placa = el("placa-vaga").value.trim().toUpperCase();
+      if (!PADRAO_PLACA.test(placa)) {
+        el("erro-placa-vaga").textContent = "Placa inválida. Use o formato ABC1234 ou ABC1D23.";
         return;
       }
+      corpo.placa = placa.replace("-", "");
     }
 
-    const list = loadSimulated();
-    const target = list.find((s) => s.parking_space_id === space.parking_space_id);
-    target.status = status;
-    target.vehicle_id = plate;
-    saveSimulated(list);
-    applySpaces(list);
+    const outra = status === "ocupada" && vagas.find((v) => v.placa === corpo.placa && v.id !== vaga.id);
+    if (outra) {
+      const pergunta =
+        `A placa ${corpo.placa} já está na Vaga ${numero(outra.id)} (${NOMES_STATUS[outra.status].toLowerCase()}).\n\n` +
+        `Deseja tirar dessa vaga e colocar na Vaga ${numero(vaga.id)}?`;
+      if (!confirm(pergunta)) return;
+      corpo.mover = true;
+    }
 
-    el("space-dialog").close();
-    Painel.toast(`Vaga ${target.parking_space_id} agora está ${STATUS_LABELS[status].toLowerCase()}.`);
+    try {
+      await Autenticacao.api(`/vagas/${vaga.id}/status`, { metodo: "PATCH", corpo });
+    } catch (erro) {
+      el("erro-placa-vaga").textContent = erro.message;
+      el("campo-placa-vaga").classList.remove("oculto");
+      return;
+    }
+
+    el("janela-vaga").close();
+    Painel.avisar(`Vaga ${numero(vaga.id)} agora está ${ESTADO_STATUS[status]}.`);
+    await atualizar();
   }
 
-  function init() {
-    el("api-url").textContent = API_URL;
-    ["filter-floor", "filter-status", "filter-type"].forEach((id) =>
-      el(id).addEventListener("change", renderGrid),
+  function iniciar() {
+    ["filtro-andar", "filtro-status", "filtro-tipo"].forEach((id) =>
+      el(id).addEventListener("change", mostrarMapa),
     );
-    el("filter-plate").addEventListener("input", renderGrid);
-    el("space-dialog").addEventListener("close", () => (selectedSpaceId = null));
-
-    window.addEventListener("storage", (event) => {
-      if (event.key === STORAGE_KEY && simulated) applySpaces(loadSimulated());
+    el("filtro-placa").addEventListener("input", mostrarMapa);
+    const campo = el("placa-vaga");
+    campo.addEventListener("click", mostrarSugestoes);
+    campo.addEventListener("input", mostrarSugestoes);
+    campo.addEventListener("blur", esconderSugestoes);
+    campo.addEventListener("keydown", (evento) => {
+      if (evento.key === "Escape" && !el("sugestoes-placa").classList.contains("oculto")) {
+        evento.preventDefault(); // fecha só a lista, não a janela
+        esconderSugestoes();
+      }
+    });
+    // mousedown em vez de click: acontece antes do campo perder o foco.
+    el("sugestoes-placa").addEventListener("mousedown", (evento) => {
+      const opcao = evento.target.closest("button");
+      if (!opcao) return;
+      evento.preventDefault();
+      campo.value = opcao.dataset.placa;
+      esconderSugestoes();
     });
 
-    refresh();
-    setInterval(refresh, POLL_INTERVAL_MS);
+    atualizar();
+    setInterval(atualizar, INTERVALO_MS);
   }
 
-  return { init };
+  return { iniciar, NOMES_STATUS, NOMES_TIPO };
 })();

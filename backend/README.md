@@ -1,55 +1,46 @@
-# API para o Sistema de Gerenciamento de Estacionamento
-## Executando a aplicação
-Modo de desenvolvimento:
+# Backend do Sistema de Gerenciamento de Estacionamento
+
+API em FastAPI (Python 3.11) com banco SQLite. O arquivo `banco.db` é criado na primeira execução, já com os usuários e as vagas iniciais.
+
+## Executar
+
 ```bash
-uv run fastapi dev main.py 
+uv sync
+uv run fastapi dev main.py
 ```
 
-## Gerando documentação do Sphinx
-```bash
-uv run sphinx-build -b html docs/source docs/build
-```
+- API: http://localhost:8000
+- Swagger: http://localhost:8000/docs
 
-## Acessando documentação
-| URL                                                 | Content              |
-|-----------------------------------------------------|----------------------|
-| `http://localhost:8000/documentation/`              | Sphinx index         |
-| `http://localhost:8000/documentation/genindex.html` | General index        |
-| `http://localhost:8000/documentation/search.html`   | Documentation search |
-| `http://localhost:8000/docs`                        | FastAPI Swagger UI   |
-| `http://localhost:8000/redoc`                       | FastAPI ReDoc        |
+Documentação do Sphinx (opcional): `uv run sphinx-build -b html docs/source docs/build`, depois http://localhost:8000/documentacao
 
-## Os Módulos Componentes da API
-- **Routes**: são formadas pela URL + método HTTP associado com a operação à ser realizada e.g. `GET /users`;
-- **Endpoint**: O *handler*que processa a requisição à uma rota e.g. uma função Python (`get_users()`) que retorna a lista de usuários;
-- **Response**: Os dados retornados pelo backend ao client e.g. JSON contendo a lista de usuários;
+## Camadas
 
-| Method   | Typical purpose                             | Example                       |
-|----------|---------------------------------------------|-------------------------------|
-| `GET`    | Retrieve information.                       | Retrieve a list of users.     |
-| `POST`   | Create a resource or initiate an operation. | Register a user.              |
-| `PUT`    | Replace a resource.                         | Replace a user's information. |
-| `PATCH`  | Partially update a resource.                | Change a user's email.        |
-| `DELETE` | Delete a resource.                          | Remove a user.                |
+`routes` → `controllers` → `services` → `models`
 
+| Pasta | Responsabilidade |
+|---|---|
+| `routes/` | Rotas HTTP, parâmetros e validação da requisição. |
+| `controllers/` | Converte erros em respostas HTTP (404, 409...). |
+| `services/` | Regras de negócio e acesso ao banco. |
+| `models/` | Entidades e enums. |
 
-## Camadas da API
-Seguindo a ordem Routes → Controllers → Services → Models
+## Rotas
 
-| Layer          | Responsibility                                                               |
-|----------------|------------------------------------------------------------------------------|
-| `routes/`      | Define HTTP endpoints, methods, and request parameters.                      |
-| `controllers/` | Handle HTTP-level concerns, including status codes and exceptions.           |
-| `services/`    | Implement application logic, filtering, reservations, and state transitions. |
-| `models/`      | Define domain entities and their behavior.                                   |
-| `tests/`       | Test individual components and API endpoints.                                |
+| Requisito | Rotas |
+|---|---|
+| RF01 Autenticar Usuário | `POST /login`, `POST /logout` |
+| RF02 Gerenciar Tarifas | `GET`, `POST /tarifas`; `PUT /tarifas/{id}` |
+| RF03 Gerenciar Mensalistas | `GET`, `POST /mensalistas`; `PUT`, `DELETE /mensalistas/{id}` |
+| RF04 Registrar Entrada e Gerar Ticket | `POST /entradas` |
+| RF05 Controle de Vagas | `GET /vagas`, `PATCH /vagas/{id}/status` |
+| RF06 Registrar Saída | `GET /tickets/{codigo}`, `POST /saidas` |
+| RF07 Processar Pagamento | `POST /pagamentos`, `POST /pagamentos/{id}/confirmar-pix` |
+| RF08 Aplicar Desconto | `GET`, `POST /descontos`; `PUT /descontos/{id}` |
+| RF09 Gerar Relatórios | `GET /relatorios?inicio=&fim=` |
+| RF10 Consultar Status da Mensalidade | `POST /portal/mensalidade` |
+| RF11 Gerenciar Estrutura Física do Pátio | `PUT /estrutura`, `PATCH /estrutura/vagas` |
 
-### Exemplo Fluxo de Processamento de Requests
-1. HTTP Request
-2. `parking_space_routes`
-3. `parking_space_controller`
-4. `parking_space_service`
-5. `ParkingSpace`
-6. Updated object returned
-7. `parking_space_controller`
-8. HTTP Response (200)
+Usuários de teste: `admin` / `admin123` e `operador` / `operador123`.
+
+O pagamento usa um gateway simulado. Cartão aprovado: `4111 1111 1111 1111`; recusado: `4000 0000 0000 0002`. O Pix é confirmado pelo botão "Confirmar pagamento" no caixa.

@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from models.user import PerfilUsuario, Usuario
-from services import auth_service
+from models.usuario import PerfilUsuario, Usuario
+from services import autenticacao as servico
 
 esquema_bearer = HTTPBearer(auto_error=False)
 CredenciaisBearer = Annotated[
@@ -14,7 +14,7 @@ CredenciaisBearer = Annotated[
 
 def login(usuario: str, senha: str) -> dict:
     try:
-        token, encontrado = auth_service.login(usuario, senha)
+        token, encontrado = servico.login(usuario, senha)
 
     except ValueError as erro:
         raise HTTPException(status_code=401, detail=str(erro)) from erro
@@ -29,15 +29,14 @@ def login(usuario: str, senha: str) -> dict:
 
 def logout(credenciais: CredenciaisBearer) -> None:
     if credenciais is not None:
-        auth_service.logout(credenciais.credentials)
+        servico.logout(credenciais.credentials)
 
 
 def obter_usuario_atual(credenciais: CredenciaisBearer) -> Usuario:
-    """Identifica o usuário logado pelo cabeçalho ``Authorization: Bearer``."""
     usuario = None
 
     if credenciais is not None:
-        usuario = auth_service.buscar_usuario_por_token(credenciais.credentials)
+        usuario = servico.buscar_usuario_por_token(credenciais.credentials)
 
     if usuario is None:
         raise HTTPException(status_code=401, detail="Não autenticado.")

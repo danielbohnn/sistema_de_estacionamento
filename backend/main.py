@@ -1,36 +1,60 @@
-from fastapi import FastAPI
+from pathlib import Path
 
-from database import iniciar_banco
-from routes.auth_routes import router as rotas_autenticacao
-from routes.cors import PREFIXOS_CORS, MiddlewareCORSRestrito
-from routes.monthly_customer_routes import router as rotas_mensalistas
-from routes.parking_space_routes import router as parking_space_router
-from routes.docs import documentation
-from services.auth_service import criar_usuarios_padrao
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from banco import iniciar_banco
+from routes import (
+    autenticacao,
+    descontos,
+    estrutura,
+    mensalistas,
+    pagamentos,
+    patio,
+    portal,
+    relatorios,
+    tarifas,
+    vagas,
+)
+from services.autenticacao import criar_usuarios_padrao
+from services.vagas import criar_vagas_padrao
 
 iniciar_banco()
 criar_usuarios_padrao()
+criar_vagas_padrao()
 
 app = FastAPI(
-    title="Parking Lot Management API",
-    description="API for managing parking spaces and reservations.",
+    title="API do Sistema de Gerenciamento de Estacionamento",
     version="0.1.0",
 )
 
 app.add_middleware(
-    MiddlewareCORSRestrito,
-    prefixos=PREFIXOS_CORS,
+    CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-app.include_router(rotas_autenticacao)
-app.include_router(rotas_mensalistas)
-app.include_router(parking_space_router)
+for modulo in (
+    autenticacao,
+    mensalistas,
+    vagas,
+    estrutura,
+    tarifas,
+    patio,
+    descontos,
+    pagamentos,
+    relatorios,
+    portal,
+):
+    app.include_router(modulo.router)
 
-app.mount(
-    "/documentation",
-    documentation,
-    name="sphinx-documentation",
-)
+# Documentação do Sphinx, quando já foi gerada.
+pasta_documentacao = Path(__file__).parent / "docs" / "build"
+if pasta_documentacao.is_dir():
+    app.mount(
+        "/documentacao",
+        StaticFiles(directory=pasta_documentacao, html=True),
+        name="documentacao",
+    )

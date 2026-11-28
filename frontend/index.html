@@ -4,92 +4,155 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
-  <title>Login | Sistema de Gerenciamento de Estacionamento</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <title>Acesso | Sistema de Gerenciamento de Estacionamento</title>
+  <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
-  <main class="login-page">
-    <form id="login-form" class="login-card" novalidate>
-      <div class="brand">
-        <div class="brand-logo">P</div>
-        <span>Gestão de Estacionamento</span>
+  <main class="pagina-login">
+    <div class="marca marca-pagina">
+      <div class="marca-logo">P</div>
+      <span>Gestão de Estacionamento</span>
+    </div>
+
+    <div class="caixa-login">
+      <div class="abas-login" role="tablist">
+        <button type="button" class="ativa" data-acesso="funcionario" role="tab">Login Operador</button>
+        <button type="button" data-acesso="mensalista" role="tab">Contrato Mensalista</button>
       </div>
 
-      <div>
-        <h1>Entrar no sistema</h1>
-        <p>Acesso para Operadores de Caixa e Administradores.</p>
-      </div>
-
-      <div id="login-error" class="alert alert-error hidden" role="alert"></div>
-
-      <div class="field">
-        <label for="username">Usuário</label>
-        <input id="username" name="username" type="text" autocomplete="username" required autofocus>
-        <span class="error" data-error-for="username"></span>
-      </div>
-
-      <div class="field">
-        <label for="password">Senha</label>
-        <div class="password-wrapper">
-          <input id="password" name="password" type="password" autocomplete="current-password" required>
-          <button type="button" class="password-toggle" id="toggle-password">Mostrar</button>
+      <form id="form-login" novalidate>
+        <div>
+          <h1>Entrar no sistema</h1>
+          <p>Acesso para Operadores de Caixa e Administradores.</p>
         </div>
-        <span class="error" data-error-for="password"></span>
-      </div>
 
-      <button type="submit" class="btn btn-primary">Entrar</button>
+        <div id="erro-login" class="alert alert-error oculto" role="alert"></div>
 
-      <div class="demo-users">
-        Usuários de demonstração:<br>
-        Administrador: <code>admin</code> / <code>admin123</code><br>
-        Operador: <code>operador</code> / <code>operador123</code>
-      </div>
-    </form>
+        <div class="campo">
+          <label for="usuario">Usuário</label>
+          <input id="usuario" name="usuario" type="text" autocomplete="username" required autofocus>
+          <span class="erro" data-erro="usuario"></span>
+        </div>
+
+        <div class="campo">
+          <label for="senha">Senha</label>
+          <div class="campo-senha">
+            <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+            <button type="button" class="mostrar-senha" id="mostrar-senha">Mostrar</button>
+          </div>
+          <span class="erro" data-erro="senha"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Entrar</button>
+
+        <div class="usuarios-demo">
+          Usuários de demonstração:<br>
+          Administrador: <code>admin</code> / <code>admin123</code><br>
+          Operador: <code>operador</code> / <code>operador123</code>
+        </div>
+      </form>
+
+      <!-- RF10 - Consultar Status da Mensalidade -->
+      <form id="form-consulta" class="oculto" novalidate>
+        <div>
+          <h1>Meu contrato</h1>
+          <p>Consulte a situação da sua mensalidade.</p>
+        </div>
+
+        <div id="erro-consulta" class="alert alert-error oculto" role="alert"></div>
+
+        <div class="campo">
+          <label for="cpf">CPF</label>
+          <input id="cpf" placeholder="000.000.000-00" maxlength="14" required>
+        </div>
+
+        <div class="campo">
+          <label for="placa">Placa do veículo</label>
+          <input id="placa" placeholder="ABC1D23" maxlength="8" style="text-transform: uppercase;" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Consultar contrato</button>
+
+        <dl id="contrato" class="resumo nota oculto"></dl>
+      </form>
+    </div>
   </main>
 
-  <script src="js/auth.js"></script>
+  <script src="js/autenticacao.js"></script>
+  <script src="js/painel.js"></script>
+  <script src="js/cliente.js"></script>
   <script>
-    if (Auth.getSession()) {
-      window.location.href = "painel.html";
+    const pedido = new URLSearchParams(location.search).get("voltar");
+    const destino = ["painel.html", "catraca.html"].includes(pedido) ? pedido : "painel.html";
+
+    if (Autenticacao.obterSessao()) {
+      window.location.href = destino;
     }
 
-    const form = document.getElementById("login-form");
-    const errorBox = document.getElementById("login-error");
-    const passwordInput = document.getElementById("password");
+    const form = document.getElementById("form-login");
+    const caixaErro = document.getElementById("erro-login");
+    const campoSenha = document.getElementById("senha");
 
-    document.getElementById("toggle-password").addEventListener("click", (event) => {
-      const visible = passwordInput.type === "text";
-      passwordInput.type = visible ? "password" : "text";
-      event.target.textContent = visible ? "Mostrar" : "Ocultar";
+    function limparFormularios() {
+      document.querySelectorAll(".caixa-login form").forEach((formulario) => formulario.reset());
+      document.querySelectorAll(".caixa-login [data-erro]").forEach((campo) => (campo.textContent = ""));
+      ["erro-login", "erro-consulta", "contrato"].forEach((id) => document.getElementById(id).classList.add("oculto"));
+      campoSenha.type = "password";
+      document.getElementById("mostrar-senha").textContent = "Mostrar";
+    }
+
+    function trocarAcesso(acesso) {
+      limparFormularios();
+      document.querySelectorAll(".abas-login button").forEach((aba) => {
+        aba.classList.toggle("ativa", aba.dataset.acesso === acesso);
+      });
+      document.getElementById("form-login").classList.toggle("oculto", acesso !== "funcionario");
+      document.getElementById("form-consulta").classList.toggle("oculto", acesso !== "mensalista");
+      history.replaceState(null, "", acesso === "mensalista" ? "#mensalista" : location.pathname + location.search);
+    }
+
+    document.querySelectorAll(".abas-login button").forEach((aba) => {
+      aba.addEventListener("click", () => trocarAcesso(aba.dataset.acesso));
+    });
+    if (location.hash === "#mensalista") trocarAcesso("mensalista");
+
+    document.getElementById("mostrar-senha").addEventListener("click", (evento) => {
+      const visivel = campoSenha.type === "text";
+      campoSenha.type = visivel ? "password" : "text";
+      evento.target.textContent = visivel ? "Mostrar" : "Ocultar";
     });
 
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      errorBox.classList.add("hidden");
+    form.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      caixaErro.classList.add("oculto");
 
-      const username = form.username.value;
-      const password = form.password.value;
-      let valid = true;
+      const usuario = form.usuario.value;
+      const senha = form.senha.value;
+      let valido = true;
 
-      form.querySelectorAll("[data-error-for]").forEach((el) => (el.textContent = ""));
-      if (!username.trim()) {
-        form.querySelector('[data-error-for="username"]').textContent = "Informe o usuário.";
-        valid = false;
+      form.querySelectorAll("[data-erro]").forEach((campo) => (campo.textContent = ""));
+      if (!usuario.trim()) {
+        form.querySelector('[data-erro="usuario"]').textContent = "Informe o usuário.";
+        valido = false;
       }
-      if (!password) {
-        form.querySelector('[data-error-for="password"]').textContent = "Informe a senha.";
-        valid = false;
+      if (!senha) {
+        form.querySelector('[data-erro="senha"]').textContent = "Informe a senha.";
+        valido = false;
       }
-      if (!valid) return;
+      if (!valido) return;
 
+      const botao = form.querySelector('button[type="submit"]');
+      botao.disabled = true;
       try {
-        await Auth.login(username, password);
-        window.location.href = "painel.html";
-      } catch (error) {
-        errorBox.textContent = error.message;
-        errorBox.classList.remove("hidden");
-        form.password.value = "";
-        form.password.focus();
+        await Autenticacao.entrar(usuario, senha);
+        window.location.href = destino;
+      } catch (erro) {
+        caixaErro.textContent = erro.message;
+        caixaErro.classList.remove("oculto");
+        form.senha.value = "";
+        form.senha.focus();
+      } finally {
+        botao.disabled = false;
       }
     });
   </script>

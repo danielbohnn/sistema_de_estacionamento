@@ -1,15 +1,11 @@
-Parking Lot Management API
-==========================
+API do Sistema de Gerenciamento de Estacionamento
+=================================================
 
-Documentation for the parking lot management backend.
+Documentação do backend.
 
-.. toctree::
-   :maxdepth: 2
-   :caption: Contents
+Referência da API
+-----------------
 
-API Reference
-=========================
-
-.. automodule:: src.main
+.. automodule:: main
    :members:
    :undoc-members:

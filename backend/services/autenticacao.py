@@ -2,21 +2,21 @@ import hashlib
 import hmac
 import secrets
 
-from database import abrir_conexao
-from models.user import PerfilUsuario, Usuario
+from banco import abrir_conexao
+from models.usuario import PerfilUsuario, Usuario
 
-# Usuários de demonstração (os mesmos da tela de login).
+# Usuários de teste (aparecem na tela de login).
 USUARIOS_PADRAO = [
     ("admin", "Administrador", "admin123", PerfilUsuario.ADMIN),
     ("operador", "Operador de Caixa", "operador123", PerfilUsuario.OPERADOR),
 ]
 
-# Sessões abertas: token -> usuário.
+# token -> usuário logado
 sessoes: dict[str, str] = {}
 
 
 def gerar_hash_senha(senha: str, sal: str | None = None) -> str:
-    """Retorna ``sal$hash`` usando PBKDF2-SHA256."""
+    # Formato salvo: sal$hash (PBKDF2-SHA256)
     sal = sal or secrets.token_hex(16)
     resumo = hashlib.pbkdf2_hmac(
         "sha256", senha.encode(), bytes.fromhex(sal), 100_000

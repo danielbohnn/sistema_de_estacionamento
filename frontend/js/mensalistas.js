@@ -1,17 +1,16 @@
 // RF03 - Gerenciar Mensalistas
-// Dados salvos pelo back-end (endpoints /mensalistas).
 
 const Mensalistas = (() => {
-  const PLATE_REGEX = /^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/;
-  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const PADRAO_PLACA = /^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/;
+  const PADRAO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  const PLANO_LABELS = {
+  const NOMES_PLANO = {
     diurno: "Diurno",
     noturno: "Noturno",
     integral: "Integral",
   };
 
-  const STATUS_LABELS = {
+  const NOMES_SITUACAO = {
     ativo: "Ativo",
     suspenso: "Suspenso",
     cancelado: "Cancelado",
@@ -19,323 +18,277 @@ const Mensalistas = (() => {
   };
 
   const el = (id) => document.getElementById(id);
-  let canEdit = false;
+  let podeEditar = false;
   let lista = [];
 
-  const currency = (value) =>
-    Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const dataIso = (data) => data.toLocaleDateString("sv-SE");
 
-  const formatDate = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
-
-  const todayIso = () => new Date().toISOString().slice(0, 10);
-
-  function escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text ?? "";
-    return div.innerHTML;
+  function apenasDigitos(valor) {
+    return valor.replace(/\D/g, "");
   }
 
-  function onlyDigits(value) {
-    return value.replace(/\D/g, "");
-  }
-
-  function maskCpf(value) {
-    return onlyDigits(value)
+  function mascaraCpf(valor) {
+    return apenasDigitos(valor)
       .slice(0, 11)
       .replace(/(\d{3})(\d)/, "$1.$2")
       .replace(/(\d{3})(\d)/, "$1.$2")
       .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
   }
 
-  function maskPhone(value) {
-    const digits = onlyDigits(value).slice(0, 11);
-    if (digits.length <= 10) {
-      return digits.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{4})(\d)/, "$1-$2");
+  function mascaraTelefone(valor) {
+    const digitos = apenasDigitos(valor).slice(0, 11);
+    if (digitos.length <= 10) {
+      return digitos.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{4})(\d)/, "$1-$2");
     }
-    return digits.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2");
+    return digitos.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2");
   }
 
-  function isValidCpf(cpf) {
-    const digits = onlyDigits(cpf);
-    if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) return false;
+  function cpfValido(cpf) {
+    const digitos = apenasDigitos(cpf);
+    if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) return false;
 
-    const checkDigit = (length) => {
-      let sum = 0;
-      for (let i = 0; i < length; i++) sum += Number(digits[i]) * (length + 1 - i);
-      const rest = (sum * 10) % 11;
-      return rest === 10 ? 0 : rest;
+    const digitoVerificador = (tamanho) => {
+      let soma = 0;
+      for (let i = 0; i < tamanho; i++) soma += Number(digitos[i]) * (tamanho + 1 - i);
+      const resto = (soma * 10) % 11;
+      return resto === 10 ? 0 : resto;
     };
-    return checkDigit(9) === Number(digits[9]) && checkDigit(10) === Number(digits[10]);
-  }
-
-  // Converte os nomes de campo da API para os do formulário e vice-versa.
-  function daApi(m) {
-    return {
-      id: String(m.id),
-      nome: m.nome,
-      cpf: m.cpf,
-      telefone: m.telefone || "",
-      email: m.email || "",
-      placa: m.placa,
-      plano: m.plano,
-      valor: m.valor_mensal,
-      inicio: m.data_inicio,
-      fim: m.data_fim,
-      diaVencimento: m.dia_vencimento,
-      status: m.status,
-    };
-  }
-
-  function paraApi(m) {
-    return {
-      nome: m.nome,
-      cpf: m.cpf,
-      telefone: m.telefone || null,
-      email: m.email || null,
-      placa: m.placa.replace("-", ""),
-      plano: m.plano,
-      valor_mensal: Number(m.valor),
-      data_inicio: m.inicio,
-      data_fim: m.fim,
-      dia_vencimento: Number(m.diaVencimento),
-      status: m.status || "ativo",
-    };
+    return digitoVerificador(9) === Number(digitos[9]) && digitoVerificador(10) === Number(digitos[10]);
   }
 
   async function recarregar() {
     try {
-      const dados = await Auth.api("/mensalistas");
-      lista = dados.mensalistas.map(daApi);
+      lista = (await Autenticacao.api("/mensalistas")).mensalistas;
     } catch (erro) {
-      Painel.toast(erro.message);
+      Painel.avisar(erro.message);
     }
-    render();
+    mostrar();
   }
 
-  // Grava no back-end (POST se novo, PUT se existente). Retorna false em caso de erro.
-  async function salvar(registro) {
+  async function salvar(m) {
+    const corpo = { ...m, telefone: m.telefone || null, email: m.email || null };
     try {
-      if (registro.id) {
-        await Auth.api(`/mensalistas/${registro.id}`, { metodo: "PUT", corpo: paraApi(registro) });
+      if (m.id) {
+        await Autenticacao.api(`/mensalistas/${m.id}`, { metodo: "PUT", corpo });
       } else {
-        await Auth.api("/mensalistas", { metodo: "POST", corpo: paraApi(registro) });
+        await Autenticacao.api("/mensalistas", { metodo: "POST", corpo });
       }
       return true;
     } catch (erro) {
-      Painel.toast(erro.message);
+      Painel.avisar(erro.message);
       return false;
     }
   }
 
-  function effectiveStatus(m) {
-    if (m.status === "ativo" && m.fim && m.fim < todayIso()) return "vencido";
+  function situacaoAtual(m) {
+    if (m.status === "ativo" && m.data_fim < dataIso(new Date())) return "vencido";
     return m.status;
   }
 
-  function renderStats(list) {
-    const ativos = list.filter((m) => effectiveStatus(m) === "ativo");
-    el("m-stat-ativos").textContent = ativos.length;
-    el("m-stat-suspensos").textContent = list.filter((m) => m.status === "suspenso").length;
-    el("m-stat-vencidos").textContent = list.filter((m) => effectiveStatus(m) === "vencido").length;
-    el("m-stat-receita").textContent = currency(ativos.reduce((sum, m) => sum + Number(m.valor), 0));
+  function mostrarIndicadores(lista) {
+    const ativos = lista.filter((m) => situacaoAtual(m) === "ativo");
+    el("total-ativos").textContent = ativos.length;
+    el("total-suspensos").textContent = lista.filter((m) => m.status === "suspenso").length;
+    el("total-vencidos").textContent = lista.filter((m) => situacaoAtual(m) === "vencido").length;
+    el("receita-mensal").textContent = Painel.moeda(ativos.reduce((soma, m) => soma + m.valor_mensal, 0));
   }
 
-  function render() {
-    renderStats(lista);
+  function mostrar() {
+    const { moeda, escaparHtml, formatarDataHora } = Painel;
+    mostrarIndicadores(lista);
 
-    const search = el("m-search").value.trim().toLowerCase();
-    const searchDigits = onlyDigits(search);
-    const status = el("m-filter-status").value;
-    const plano = el("m-filter-plano").value;
+    const busca = el("busca-mensalista").value.trim().toLowerCase();
+    const buscaDigitos = apenasDigitos(busca);
+    const situacao = el("filtro-situacao").value;
+    const plano = el("filtro-plano").value;
 
-    const filtered = lista
+    const filtrados = lista
       .filter((m) => {
-        const matchesSearch =
-          !search ||
-          m.nome.toLowerCase().includes(search) ||
-          m.placa.toLowerCase().replace("-", "").includes(search.replace("-", "")) ||
-          (searchDigits && onlyDigits(m.cpf).includes(searchDigits));
-        return matchesSearch && (!status || effectiveStatus(m) === status) && (!plano || m.plano === plano);
+        const encontrou =
+          !busca ||
+          m.nome.toLowerCase().includes(busca) ||
+          m.placa.toLowerCase().replace("-", "").includes(busca.replace("-", "")) ||
+          (buscaDigitos && apenasDigitos(m.cpf).includes(buscaDigitos));
+        return encontrou && (!situacao || situacaoAtual(m) === situacao) && (!plano || m.plano === plano);
       })
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
-    const tbody = el("mensalistas-tbody");
-    if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="9" class="empty">Nenhum mensalista encontrado.</td></tr>';
+    const corpoTabela = el("lista-mensalistas");
+    if (!filtrados.length) {
+      corpoTabela.innerHTML = '<tr><td colspan="9" class="vazio">Nenhum mensalista encontrado.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = filtered
+    corpoTabela.innerHTML = filtrados
       .map((m) => {
-        const st = effectiveStatus(m);
-        const actions = canEdit
+        const sit = situacaoAtual(m);
+        const acoes = podeEditar
           ? `
-            <button class="btn btn-outline btn-sm" data-action="edit" data-id="${m.id}">Editar</button>
+            <button class="btn btn-outline btn-sm" data-acao="editar" data-id="${m.id}">Editar</button>
             ${
               m.status === "ativo"
-                ? `<button class="btn btn-outline btn-sm" data-action="suspend" data-id="${m.id}">Suspender</button>`
-                : `<button class="btn btn-outline btn-sm" data-action="activate" data-id="${m.id}">Reativar</button>`
+                ? `<button class="btn btn-outline btn-sm" data-acao="suspender" data-id="${m.id}">Suspender</button>`
+                : `<button class="btn btn-outline btn-sm" data-acao="reativar" data-id="${m.id}">Reativar</button>`
             }
-            <button class="btn btn-danger btn-sm" data-action="delete" data-id="${m.id}">Excluir</button>`
-          : `<button class="btn btn-outline btn-sm" data-action="view" data-id="${m.id}">Ver</button>`;
+            <button class="btn btn-danger btn-sm" data-acao="excluir" data-id="${m.id}">Excluir</button>`
+          : `<button class="btn btn-outline btn-sm" data-acao="ver" data-id="${m.id}">Ver</button>`;
 
         return `
           <tr>
-            <td>${escapeHtml(m.nome)}</td>
-            <td>${escapeHtml(m.cpf)}</td>
-            <td><strong>${escapeHtml(m.placa)}</strong></td>
-            <td>${PLANO_LABELS[m.plano] || escapeHtml(m.plano)}</td>
-            <td>${currency(m.valor)}</td>
-            <td>${formatDate(m.inicio)} a ${formatDate(m.fim)}</td>
-            <td>Dia ${m.diaVencimento}</td>
-            <td><span class="badge badge-${st}">${STATUS_LABELS[st]}</span></td>
-            <td><div class="actions">${actions}</div></td>
+            <td>${escaparHtml(m.nome)}</td>
+            <td>${escaparHtml(m.cpf)}</td>
+            <td><strong>${escaparHtml(m.placa)}</strong></td>
+            <td>${NOMES_PLANO[m.plano] || escaparHtml(m.plano)}</td>
+            <td>${moeda(m.valor_mensal)}</td>
+            <td>${formatarDataHora(m.data_inicio)} a ${formatarDataHora(m.data_fim)}</td>
+            <td>Dia ${m.dia_vencimento}</td>
+            <td><span class="badge badge-${sit}">${NOMES_SITUACAO[sit]}</span></td>
+            <td><div class="acoes">${acoes}</div></td>
           </tr>`;
       })
       .join("");
   }
 
-  function openForm(mensalista = null, readOnly = false) {
-    const form = el("mensalista-form");
+  function abrirFormulario(mensalista = null, somenteLeitura = false) {
+    const form = el("form-mensalista");
     form.reset();
-    form.querySelectorAll("[data-error-for]").forEach((e) => (e.textContent = ""));
+    form.querySelectorAll("[data-erro]").forEach((e) => (e.textContent = ""));
 
-    el("mensalista-dialog-title").textContent = readOnly
+    el("titulo-mensalista").textContent = somenteLeitura
       ? "Dados do mensalista"
       : mensalista
         ? "Editar mensalista"
         : "Novo mensalista";
 
     if (mensalista) {
-      Object.entries(mensalista).forEach(([key, value]) => {
-        if (form.elements[key]) form.elements[key].value = value;
+      Object.entries(mensalista).forEach(([campo, valor]) => {
+        if (form.elements[campo]) form.elements[campo].value = valor ?? "";
       });
     } else {
-      const start = new Date();
-      const end = new Date(start);
-      end.setFullYear(end.getFullYear() + 1);
-      end.setDate(end.getDate() - 1);
+      const inicio = new Date();
+      const fim = new Date(inicio);
+      fim.setFullYear(fim.getFullYear() + 1);
+      fim.setDate(fim.getDate() - 1);
       form.elements.id.value = "";
-      form.elements.inicio.value = start.toISOString().slice(0, 10);
-      form.elements.fim.value = end.toISOString().slice(0, 10);
-      form.elements.diaVencimento.value = Math.min(start.getDate(), 28);
+      form.elements.data_inicio.value = dataIso(inicio);
+      form.elements.data_fim.value = dataIso(fim);
+      form.elements.dia_vencimento.value = Math.min(inicio.getDate(), 28);
       form.elements.status.value = "ativo";
     }
 
-    [...form.elements].forEach((input) => {
-      if (input.type !== "button" && !input.hasAttribute("data-close")) input.disabled = readOnly;
+    [...form.elements].forEach((campo) => {
+      if (campo.type !== "button" && !campo.hasAttribute("data-fechar")) campo.disabled = somenteLeitura;
     });
-    form.querySelector('button[type="submit"]').classList.toggle("hidden", readOnly);
+    form.querySelector('button[type="submit"]').classList.toggle("oculto", somenteLeitura);
 
-    el("mensalista-dialog").showModal();
+    el("janela-mensalista").showModal();
   }
 
-  function validate(data, list) {
-    const errors = {};
-    if (data.nome.trim().length < 3) errors.nome = "Informe o nome completo.";
-    if (!isValidCpf(data.cpf)) errors.cpf = "CPF inválido.";
-    else if (list.some((m) => m.id !== data.id && onlyDigits(m.cpf) === onlyDigits(data.cpf) && m.status !== "cancelado")) {
-      errors.cpf = "Já existe um contrato ativo para este CPF.";
+  function validar(dados, lista) {
+    const erros = {};
+    if (dados.nome.trim().length < 3) erros.nome = "Informe o nome completo.";
+    if (!cpfValido(dados.cpf)) erros.cpf = "CPF inválido.";
+    else if (lista.some((m) => String(m.id) !== dados.id && apenasDigitos(m.cpf) === apenasDigitos(dados.cpf) && m.status !== "cancelado")) {
+      erros.cpf = "Já existe um contrato ativo para este CPF.";
     }
-    if (data.telefone && onlyDigits(data.telefone).length < 10) errors.telefone = "Telefone incompleto.";
-    if (data.email && !EMAIL_REGEX.test(data.email)) errors.email = "E-mail inválido.";
-    if (!PLATE_REGEX.test(data.placa)) errors.placa = "Use o formato ABC1234 ou ABC1D23.";
-    else if (list.some((m) => m.id !== data.id && m.placa.replace("-", "") === data.placa.replace("-", "") && m.status !== "cancelado")) {
-      errors.placa = "Placa já vinculada a outro contrato.";
+    if (dados.telefone && apenasDigitos(dados.telefone).length < 10) erros.telefone = "Telefone incompleto.";
+    if (dados.email && !PADRAO_EMAIL.test(dados.email)) erros.email = "E-mail inválido.";
+    if (!PADRAO_PLACA.test(dados.placa)) erros.placa = "Use o formato ABC1234 ou ABC1D23.";
+    else if (lista.some((m) => String(m.id) !== dados.id && m.placa === dados.placa.replace("-", "") && m.status !== "cancelado")) {
+      erros.placa = "Placa já vinculada a outro contrato.";
     }
-    if (!(Number(data.valor) > 0)) errors.valor = "Informe um valor maior que zero.";
-    if (!data.inicio) errors.inicio = "Informe a data de início.";
-    if (!data.fim) errors.fim = "Informe a data de término.";
-    else if (data.inicio && data.fim <= data.inicio) errors.fim = "O término deve ser após o início.";
-    const dia = Number(data.diaVencimento);
-    if (!Number.isInteger(dia) || dia < 1 || dia > 28) errors.diaVencimento = "Escolha um dia entre 1 e 28.";
-    return errors;
+    if (!(Number(dados.valor_mensal) > 0)) erros.valor_mensal = "Informe um valor maior que zero.";
+    if (!dados.data_inicio) erros.data_inicio = "Informe a data de início.";
+    if (!dados.data_fim) erros.data_fim = "Informe a data de término.";
+    else if (dados.data_inicio && dados.data_fim <= dados.data_inicio) erros.data_fim = "O término deve ser após o início.";
+    const dia = Number(dados.dia_vencimento);
+    if (!Number.isInteger(dia) || dia < 1 || dia > 28) erros.dia_vencimento = "Escolha um dia entre 1 e 28.";
+    return erros;
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (!canEdit) return;
+  async function enviarFormulario(evento) {
+    evento.preventDefault();
+    if (!podeEditar) return;
 
-    const form = event.target;
-    const data = Object.fromEntries(new FormData(form).entries());
-    data.placa = data.placa.trim().toUpperCase();
-    data.nome = data.nome.trim();
-    data.email = data.email.trim();
+    const form = evento.target;
+    const dados = Object.fromEntries(new FormData(form).entries());
+    dados.placa = dados.placa.trim().toUpperCase();
+    dados.nome = dados.nome.trim();
+    dados.email = dados.email.trim();
 
-    const errors = validate(data, lista);
-    form.querySelectorAll("[data-error-for]").forEach((e) => {
-      e.textContent = errors[e.dataset.errorFor] || "";
+    const erros = validar(dados, lista);
+    form.querySelectorAll("[data-erro]").forEach((e) => {
+      e.textContent = erros[e.dataset.erro] || "";
     });
-    if (Object.keys(errors).length) return;
+    if (Object.keys(erros).length) return;
 
-    const record = {
-      ...data,
-      valor: Number(data.valor),
-      diaVencimento: Number(data.diaVencimento),
+    const registro = {
+      ...dados,
+      valor_mensal: Number(dados.valor_mensal),
+      dia_vencimento: Number(dados.dia_vencimento),
     };
 
-    if (!(await salvar(record))) return;
+    if (!(await salvar(registro))) return;
 
-    Painel.toast(record.id ? "Contrato atualizado." : "Mensalista cadastrado.");
-    el("mensalista-dialog").close();
+    Painel.avisar(registro.id ? "Contrato atualizado." : "Mensalista cadastrado.");
+    el("janela-mensalista").close();
     await recarregar();
   }
 
-  async function handleTableClick(event) {
-    const button = event.target.closest("button[data-action]");
-    if (!button) return;
+  async function clicarTabela(evento) {
+    const botao = evento.target.closest("button[data-acao]");
+    if (!botao) return;
 
-    const mensalista = lista.find((m) => m.id === button.dataset.id);
+    const mensalista = lista.find((m) => String(m.id) === botao.dataset.id);
     if (!mensalista) return;
 
-    switch (button.dataset.action) {
-      case "view":
-        openForm(mensalista, true);
+    switch (botao.dataset.acao) {
+      case "ver":
+        abrirFormulario(mensalista, true);
         return;
-      case "edit":
-        openForm(mensalista);
+      case "editar":
+        abrirFormulario(mensalista);
         return;
-      case "suspend":
+      case "suspender":
         if (!confirm(`Suspender o contrato de ${mensalista.nome}?`)) return;
         if (!(await salvar({ ...mensalista, status: "suspenso" }))) return;
-        Painel.toast("Contrato suspenso.");
+        Painel.avisar("Contrato suspenso.");
         break;
-      case "activate":
+      case "reativar":
         if (!(await salvar({ ...mensalista, status: "ativo" }))) return;
-        Painel.toast("Contrato reativado.");
+        Painel.avisar("Contrato reativado.");
         break;
-      case "delete":
+      case "excluir":
         if (!confirm(`Excluir definitivamente o cadastro de ${mensalista.nome}?`)) return;
         try {
-          await Auth.api(`/mensalistas/${mensalista.id}`, { metodo: "DELETE" });
+          await Autenticacao.api(`/mensalistas/${mensalista.id}`, { metodo: "DELETE" });
         } catch (erro) {
-          Painel.toast(erro.message);
+          Painel.avisar(erro.message);
           return;
         }
-        Painel.toast("Cadastro excluído.");
+        Painel.avisar("Cadastro excluído.");
         break;
     }
 
     await recarregar();
   }
 
-  function init(session) {
-    canEdit = Auth.isAdmin(session);
-    el("new-mensalista-btn").classList.toggle("hidden", !canEdit);
-    el("readonly-alert").classList.toggle("hidden", canEdit);
+  function iniciar(sessao) {
+    podeEditar = Autenticacao.ehAdmin(sessao);
+    el("botao-novo-mensalista").classList.toggle("oculto", !podeEditar);
 
-    el("new-mensalista-btn").addEventListener("click", () => openForm());
-    el("mensalista-form").addEventListener("submit", handleSubmit);
-    el("mensalistas-tbody").addEventListener("click", handleTableClick);
-    el("m-search").addEventListener("input", render);
-    el("m-filter-status").addEventListener("change", render);
-    el("m-filter-plano").addEventListener("change", render);
+    el("botao-novo-mensalista").addEventListener("click", () => abrirFormulario());
+    el("form-mensalista").addEventListener("submit", enviarFormulario);
+    el("lista-mensalistas").addEventListener("click", clicarTabela);
+    el("busca-mensalista").addEventListener("input", mostrar);
+    el("filtro-situacao").addEventListener("change", mostrar);
+    el("filtro-plano").addEventListener("change", mostrar);
 
-    el("m-cpf").addEventListener("input", (e) => (e.target.value = maskCpf(e.target.value)));
-    el("m-telefone").addEventListener("input", (e) => (e.target.value = maskPhone(e.target.value)));
+    el("m-cpf").addEventListener("input", (e) => (e.target.value = mascaraCpf(e.target.value)));
+    el("m-telefone").addEventListener("input", (e) => (e.target.value = mascaraTelefone(e.target.value)));
 
     recarregar();
   }
 
-  return { init };
+  return { iniciar };
 })();

@@ -1,8 +1,8 @@
 import sqlite3
 from datetime import date
 
-from database import abrir_conexao
-from models.monthly_customer import (
+from banco import abrir_conexao
+from models.mensalista import (
     Mensalista,
     PlanoMensalista,
     StatusContrato,
